@@ -2,8 +2,9 @@
 // match it didn't win.
 //
 // The match still runs in the browser (instant moves, no turn clock), but the server deals it:
-//   POST /api/account/aistart { myDeck, myCards, oppDeck, oppCards } -> { ticket, seed, firstPlayer, difficulty }
-// The browser creates its game with that seed and first player and keeps a list of the player's moves.
+//   POST /api/account/aistart { myDeck, myCards, oppDeck, oppCards } -> { ticket, seed, firstPlayer, difficulty, mulligan }
+// The browser creates its game with that seed and first player (and the opening mulligan when `mulligan`
+// is set, which it is for every match dealt now) and keeps a list of the player's moves.
 //   POST /api/account/aifinish { ticket, moves }                      -> { won, out } (the rewards)
 // The server then plays the same match again: same decks, seed and first player, the player's moves in
 // order, and the AI (src/engine/ai.js, deterministic for a given state) choosing every one of its own,
@@ -55,9 +56,9 @@ export function createAiMatches({ accounts, now = () => new Date() }) {
       if (t - (lastStart.get(account.key) ?? 0) < START_GAP_MS) return { ok: false, status: 429, reason: 'Slow down: starting matches too quickly.' };
       lastStart.set(account.key, t);
       const ticket = crypto.randomBytes(16).toString('base64url');
-      const deal = { myDeck, myCards: [...myCards], oppDeck, oppCards: [...oppCards], seed: crypto.randomBytes(4).readInt32LE(0), firstPlayer: crypto.randomInt(2), started: t, difficulty: difficultyFor(profile.stats.games) };
+      const deal = { myDeck, myCards: [...myCards], oppDeck, oppCards: [...oppCards], seed: crypto.randomBytes(4).readInt32LE(0), firstPlayer: crypto.randomInt(2), started: t, difficulty: difficultyFor(profile.stats.games), mulligan: true };
       q.put.run(account.key, ticket, JSON.stringify(deal), t + TICKET_MS);
-      return { ok: true, ticket, seed: deal.seed, firstPlayer: deal.firstPlayer, difficulty: deal.difficulty };
+      return { ok: true, ticket, seed: deal.seed, firstPlayer: deal.firstPlayer, difficulty: deal.difficulty, mulligan: deal.mulligan };
     },
 
     // Replay the finished match and pay out what the server's own replay says.
@@ -90,10 +91,11 @@ export function createAiMatches({ accounts, now = () => new Date() }) {
 
 // Play a dealt match again from the player's moves (seat 0) and the AI's own choices (seat 1).
 // Returns { ok: true, game } once the game is over, or { ok: false, reason }.
-export function replay({ myDeck, myCards, oppDeck, oppCards, seed, firstPlayer, difficulty = 'normal' }, moves) {
+// A ticket dealt before the mulligan existed has no `mulligan` and replays without one.
+export function replay({ myDeck, myCards, oppDeck, oppCards, seed, firstPlayer, difficulty = 'normal', mulligan = false }, moves) {
   const game = createGame({
     decks: [myCards, oppCards], deckIds: [myDeck, oppDeck],
-    names: ['You', `${getDeck(oppDeck).name} AI`], firstPlayer, seed,
+    names: ['You', `${getDeck(oppDeck).name} AI`], firstPlayer, seed, mulligan,
   });
   let next = 0;
   for (let step = 0; !game.over; step++) {

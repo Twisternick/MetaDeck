@@ -2050,6 +2050,79 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
   .boost-card .card { font-size: 7px; }
 }
 
+/* ---------- opening mulligan (match) ----------
+   The opening hand is dealt up from below; a card picked to swap sinks, greys out and gets a SWAP
+   stamp (transitions, so a change of mind reverses smoothly); on confirm the swapped cards drop away
+   and their replacements flip in with a gold flare. */
+.overlay.mulligan {
+  z-index: 84; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: calc(2.4vh / var(--zoom)); overflow-y: auto; overflow-x: hidden;
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--my-deck, var(--accent)) 20%, rgba(10,12,30,.82)), rgba(3,4,10,.93) 72%);
+}
+.overlay.mulligan.out { animation: mullOut .32s var(--ease-out) both; pointer-events: none; }
+@keyframes mullOut { to { opacity: 0; transform: scale(1.03); } }
+.mull-head { text-align: center; }
+.mull-head h2 {
+  font-family: var(--display); font-weight: 400; font-size: clamp(40px, 7vw, 72px); line-height: 1; margin: 0; letter-spacing: 4px;
+  color: var(--accent); text-shadow: 0 0 40px var(--accent), 0 5px 0 rgba(0,0,0,.6); animation: titlePop .8s var(--ease-spring) .1s both;
+}
+.mull-order { margin: 0 0 6px; font-family: var(--tech); font-weight: 700; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: var(--violet); }
+.mull-order.first { color: var(--cyan); }
+.mull-hint { margin: 10px auto 0; max-width: 46ch; color: var(--muted); font-size: 15px; line-height: 1.45; }
+
+.mull-cards {
+  --size: min(13px, calc(1.55vw / var(--zoom)), calc(3vh / var(--zoom)));
+  display: flex; justify-content: center; gap: calc(var(--size) * 1.8); perspective: 1200px; padding: calc(var(--size) * 1.6) 0;
+}
+.mull-cards .card { font-size: var(--size); }
+.mull-slot {
+  position: relative; flex: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 1.4em;
+  animation: mullDeal .62s var(--ease-spring) calc(.25s + var(--i) * .09s) backwards;
+  transition: transform .3s var(--ease-spring);
+}
+@keyframes mullDeal { from { opacity: 0; transform: translateY(60%) rotate(calc(var(--i) * 4deg - 6deg)) scale(.7); } }
+.mull-slot .card { transition: filter .25s var(--ease-out), box-shadow .25s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .mull-slot:not(.locked):not(.out):hover { transform: translateY(-10px); }
+}
+.mull-slot:active:not(.locked) { transform: translateY(2px) scale(.97); }
+.mull-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.mull-slot.locked { cursor: default; }
+.mull-slot.out { transform: translateY(18px) rotate(-3deg) scale(.93); }
+.mull-slot.out .card { filter: grayscale(.8) brightness(.5); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 70%, transparent), 0 0 28px -6px var(--bad); }
+.mull-mark {
+  position: absolute; left: 50%; top: 44%; z-index: 6; pointer-events: none;
+  translate: -50% -50%; rotate: -12deg; scale: 1.7; opacity: 0;
+  padding: .1em .65em; border: 3px solid var(--bad); border-radius: 10px; background: rgba(40,4,14,.8);
+  font-family: var(--tech); font-weight: 700; font-size: calc(var(--size) * 2); letter-spacing: 3px; text-transform: uppercase; color: #ffd6dd;
+  box-shadow: 0 0 24px -4px var(--bad), inset 0 0 12px -4px var(--bad);
+  transition: opacity .16s var(--ease-out), scale .32s var(--ease-spring);
+}
+.mull-slot.out .mull-mark { opacity: 1; scale: 1; }
+.mull-slot.leaving { animation: mullLeave .34s ease-in forwards; pointer-events: none; }
+@keyframes mullLeave { to { opacity: 0; transform: translateY(70%) rotate(10deg) scale(.6); } }
+.mull-slot.fresh { animation: revealIn .7s var(--ease-spring) calc(var(--i) * .12s) backwards; }
+.mull-slot.fresh::before {
+  content: ''; position: absolute; inset: -14%; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 70%, transparent), transparent);
+  animation: mullFlare 1.3s var(--ease-out) calc(var(--i) * .12s + .2s) both;
+}
+@keyframes mullFlare { 0% { opacity: 0; transform: scale(.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+
+.mull-foot { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.mull-go { min-width: 12em; }
+.mull-clock { font-family: var(--tech); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3em; }
+.mull-clock.urgent { color: var(--bad); animation: clockUrgent .8s ease-in-out infinite; }
+.mull-status { margin: 0; min-height: 1.5em; font-family: var(--tech); font-size: 16px; letter-spacing: 1px; color: var(--muted); }
+.mull-status.thinking::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
+
+/* A phone: two big cards a row instead of four tiny ones. */
+@media (max-width: 560px) {
+  .mull-cards { --size: min(11px, 3vw); flex-wrap: wrap; max-width: calc(var(--size) * 30); row-gap: calc(var(--size) * 1.2); }
+  .mull-hint { font-size: 14px; padding: 0 8px; }
+  .mull-go { min-width: 0; }
+}
+
 /* ---------- arena skins ----------
    An arena is a painted table (ui/arena-<name>, made with tools/art.mjs) over the CSS gradient it falls back
    to (--arena-base), a rim colour for the mat (--rim) and ambient particles in .arena-fx (--fx). The same
@@ -2805,6 +2878,10 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 @media (max-width: 640px) {
   .title-tag { font-size: 13px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .title-card, .title-card-body::after, .title-hero .logo.has-art .logo-art, .title-hero .logo.has-art::after, .title-flare, .title-foot, .title-art { animation: none !important; }
+  .title-flare { display: none; }
+}
 
 /* menu logo art (ui/logo): replaces the gradient text once it loads; a gleam sweeps across the metal,
    masked by the art's own transparency so it only lights the letters */
@@ -2878,10 +2955,6 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 .card[data-deck="Strategy"] > .card-frame.frame-rare { background-image: url(assets/img/ui/frame-Strategy-rare.webp); }
 .card[data-deck="Strategy"] > .card-frame.frame-epic { background-image: url(assets/img/ui/frame-Strategy-epic.webp); }
 .card[data-deck="Strategy"] > .card-frame.frame-legendary { background-image: url(assets/img/ui/frame-Strategy-legendary.webp); }
-@media (prefers-reduced-motion: reduce) {
-  .title-card, .title-card-body::after, .title-hero .logo.has-art .logo-art, .title-hero .logo.has-art::after, .title-flare, .title-foot, .title-art { animation: none !important; }
-  .title-flare { display: none; }
-}
 .card[data-deck="CityBuilder"] > .card-frame.frame-common { background-image: url(assets/img/ui/frame-CityBuilder-common.webp); }
 .card[data-deck="CityBuilder"] > .card-frame.frame-rare { background-image: url(assets/img/ui/frame-CityBuilder-rare.webp); }
 .card[data-deck="CityBuilder"] > .card-frame.frame-epic { background-image: url(assets/img/ui/frame-CityBuilder-epic.webp); }

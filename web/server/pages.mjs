@@ -352,7 +352,7 @@ ${data.styles.length ? `<div><h2>By play style</h2>
 <p>Bring the enemy from ${START_HP} HP to 0.</p>
 <h2>Turns</h2>
 <ul>
-  <li>The first player starts with ${OPENING_HAND[0]} cards, the second with ${OPENING_HAND[1]}. Draw a card at the start of each of your turns (except the very first turn of the game).</li>
+  <li>The first player starts with ${OPENING_HAND[0]} cards, the second with ${OPENING_HAND[1]}. Before the first turn, both players may swap any of their opening cards for new ones, once (the cards swapped away go back into the deck). Draw a card at the start of each of your turns (except the very first turn of the game).</li>
   <li>Your maximum Bandwidth goes up by 1 each turn (to ${MAX_BANDWIDTH}) and refills at the start of your turn. Spend it to play cards.</li>
   <li>Monsters go onto your board (${BOARD_SLOTS} slots). They can attack starting next turn, once per turn. Attack an enemy monster (both deal damage) or the enemy player directly.</li>
   <li>Your hand holds ${MAX_HAND} cards; extra draws are burned. Drawing from an empty deck deals increasing fatigue damage.</li>

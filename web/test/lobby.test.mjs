@@ -11,7 +11,7 @@ import { legalActions, decisionPlayer } from '../src/engine/game.js';
 let server, lobby, url;
 
 before(async () => {
-  lobby = createLobby({ turnMs: 400, responseMs: 200, graceMs: 300 });
+  lobby = createLobby({ turnMs: 400, responseMs: 200, graceMs: 300, mulliganMs: 1000 });
   server = http.createServer((req, res) => res.end());
   server.on('upgrade', (req, socket) => acceptWebSocket(req, socket, ws => lobby.connect(ws)));
   await new Promise(r => server.listen(0, r));
@@ -24,6 +24,12 @@ after(() => {
 });
 
 const deck = id => { const d = starterDecks(id)[0]; return { archetype: d.archetype, cards: d.cards, name: d.name }; };
+
+// Both seats keep their opening hands; resolves to each one's update once the first turn can begin.
+async function keepHands(...clients) {
+  for (const c of clients) c.send({ t: 'action', action: { type: 'mulligan', uids: [] } });
+  return Promise.all(clients.map(c => c.next('update', m => m.state.mulligan === null)));
+}
 
 // A client that records every message and can wait for one of a given type.
 async function client(name, token) {
@@ -88,8 +94,9 @@ test('private room: join by code, play actions, reject out-of-turn moves, forfei
 
   guest.send({ t: 'join', code: code.toLowerCase(), deck: deck('Racing') });
   const [sh, sg] = await Promise.all([host.next('start'), guest.next('start')]);
-  const bySeat = { [sh.seat]: [host, sh], [sg.seat]: [guest, sg] };
-  const toMove = decisionPlayer(sh.state);
+  const [uh, ug] = await keepHands(host, guest);
+  const bySeat = { [sh.seat]: [host, uh], [sg.seat]: [guest, ug] };
+  const toMove = decisionPlayer(uh.state);
   const [mover, moverStart] = bySeat[toMove];
   const [waiter] = bySeat[1 - toMove];
 
@@ -115,6 +122,49 @@ test('private room: join by code, play actions, reject out-of-turn moves, forfei
   assert.equal(fin.state.winner, sg.seat);
   await guest.next('opponentLeft');
   host.close(); guest.close();
+});
+
+test('both players choose their opening hands at once, once, and only the count is shown', async () => {
+  const host = await client('Picky');
+  const guest = await client('Choosy');
+  host.send({ t: 'host', visibility: 'private', deck: deck('FPS') });
+  const { code } = await host.next('hosting');
+  guest.send({ t: 'join', code, deck: deck('Horror') });
+  const [sh, sg] = await Promise.all([host.next('start'), guest.next('start')]);
+  assert.deepEqual(sh.state.mulligan, [true, true]);
+  assert.equal(sh.clock.mulligan, true);
+
+  // The second seat needn't wait for the first.
+  const hand = sg.state.players[sg.seat].hand.map(c => c.uid);
+  guest.send({ t: 'action', action: { type: 'mulligan', uids: hand.slice(0, 2) } });
+  const [ug, uh] = await Promise.all([guest.next('update'), host.next('update')]);
+  const now = ug.state.players[sg.seat].hand.map(c => c.uid);
+  assert.equal(now.length, hand.length);
+  assert.ok(hand.slice(0, 2).every(u => !now.includes(u)), 'the swapped cards are replaced');
+  assert.deepEqual(uh.action, { type: 'mulligan', count: 2 }, 'the opponent learns how many, not which');
+  assert.ok(uh.state.players[sg.seat].hand.every(c => c.hidden));
+
+  guest.send({ t: 'action', action: { type: 'mulligan', uids: [] } });
+  assert.match((await guest.next('reject')).reason, /already/);
+  host.send({ t: 'action', action: { type: 'end' } });
+  assert.match((await host.next('reject')).reason, /opening hand/);
+  host.send({ t: 'action', action: { type: 'mulligan', uids: [] } });
+  const done = await guest.next('update', m => m.state.mulligan === null);
+  assert.equal(done.clock.mulligan, undefined, 'the first turn gets its own clock');
+  host.close(); guest.close();
+});
+
+test('the mulligan clock keeps the hand of whoever is still choosing', async () => {
+  const a = await client('Dawdle');
+  const b = await client('Dither');
+  a.send({ t: 'host', visibility: 'private', deck: deck('Sports') });
+  const { code } = await a.next('hosting');
+  b.send({ t: 'join', code, deck: deck('Strategy') });
+  await a.next('start');
+  const kept = await a.next('update', m => m.timeout && m.state.mulligan === null);
+  assert.equal(kept.action.type, 'mulligan');
+  assert.equal(kept.idle.missed, 0, 'running out the mulligan clock is not a missed turn');
+  a.close(); b.close();
 });
 
 test('open rooms are listed and anyone can join from the list', async () => {
@@ -147,9 +197,8 @@ test('the turn clock ends an idle turn', async () => {
   const { code } = await a.next('hosting');
   b.send({ t: 'join', code, deck: deck('Platformer') });
   const s = await a.next('start');
-  const timedOut = await a.next('update', m => m.timeout);
-  assert.equal(timedOut.action.type, 'end');
-  assert.equal(timedOut.state.active, 1 - decisionPlayer(s.state));
+  const timedOut = await a.next('update', m => m.timeout && m.action.type === 'end');
+  assert.equal(timedOut.state.active, 1 - s.state.active);
   a.close(); b.close();
 });
 

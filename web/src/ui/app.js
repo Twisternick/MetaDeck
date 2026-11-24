@@ -150,7 +150,7 @@ function menu() {
       let difficulty = spectate ? 'normal' : difficultyFor(profile().stats.games);
       if (!spectate && signedIn()) {
         const r = await startAiMatch({ myDeck: prefs.myDeck, myCards: mine.cards, oppDeck: opp, oppCards: theirs.cards });
-        if (r.ok) { deal = { seed: r.seed, firstPlayer: r.firstPlayer }; ticket = r.ticket; difficulty = r.difficulty ?? 'normal'; } else ticket = false;
+        if (r.ok) { deal = { seed: r.seed, firstPlayer: r.firstPlayer, mulligan: !!r.mulligan }; ticket = r.ticket; difficulty = r.difficulty ?? 'normal'; } else ticket = false;
       }
       track('match_start', { mode: spectate ? 'watch' : 'ai', deck: prefs.myDeck });
       if (!spectate) setTimeout(() => tip('match', 'Hover any card, keyword or monster to read what it does (long-press on a phone). Esc cancels a move.'), 1500);
@@ -487,7 +487,7 @@ function rules() {
       h('p', null, `Reduce the enemy from ${START_HP} HP to 0.`),
       h('h2', null, 'Turns'),
       h('ul', null,
-        h('li', null, `The first player starts with ${OPENING_HAND[0]} cards, the second with ${OPENING_HAND[1]}. Draw a card at the start of each of your turns (except the very first turn of the game).`),
+        h('li', null, `The first player starts with ${OPENING_HAND[0]} cards, the second with ${OPENING_HAND[1]}. Before the first turn, both players may swap any of their opening cards for new ones, once (the cards swapped away go back into the deck). Draw a card at the start of each of your turns (except the very first turn of the game).`),
         h('li', null, 'Your maximum Bandwidth goes up by 1 each turn (to 10) and refills at the start of your turn. Spend it to play cards.'),
         h('li', null, `Monsters go onto your board (${BOARD_SLOTS} slots). They can attack starting next turn, once per turn. Attack an enemy monster (both deal damage) or the enemy player directly.`),
         h('li', null, `Your hand holds ${MAX_HAND} cards; extra draws are burned. Drawing from an empty deck deals increasing fatigue damage.`)),

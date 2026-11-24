@@ -5,7 +5,8 @@
 //   open    – host a room that is listed in everyone's lobby; anyone can join it.
 //   private – host a room that is not listed; friends join with its 5-letter code.
 //
-// The server runs the real rules engine. Clients send actions ({ type, uid, target }) and get back
+// The server runs the real rules engine. Clients send actions ({ type, uid, target }, or
+// { type: 'mulligan', uids } for the opening hand, which both seats choose at once) and get back
 // the resulting state, redacted per seat: the opponent's hand and both decks are face-down
 // placeholders, and the RNG seed is withheld, so a client can't learn hidden cards.
 //
@@ -36,7 +37,7 @@
 import crypto from 'node:crypto';
 import { createGame, applyAction, decisionPlayer } from '../src/engine/game.js';
 import { getDeck, deckErrors } from '../src/data/index.js';
-import { START_HP } from '../src/engine/constants.js';
+import { START_HP, MAX_HAND } from '../src/engine/constants.js';
 import { missingCards, founderTitle, loadoutFor } from '../src/data/economy.js';
 import { logMatch } from './db.mjs';
 import { offensiveName } from './names.mjs';
@@ -50,10 +51,11 @@ const RATING_WIDEN = 75;    // more allowed per 10 seconds of waiting
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5;
 const NAME_MAX = 20;
-const ACTIONS = new Set(['play', 'respond', 'attack', 'pass', 'end']);
+const ACTIONS = new Set(['mulligan', 'play', 'respond', 'attack', 'pass', 'end']);
 
 export function createLobby({
   turnMs = 90_000, responseMs = 25_000, graceMs = 30_000,
+  mulliganMs = 30_000, // to choose the opening hand; then whoever hasn't keeps theirs
   idleTurns = 3,       // turns in a row that run out the clock before the player forfeits
   helloMs = 10_000,    // a connection has this long to say hello
   maxPerIp = 16,       // open connections per address
@@ -354,7 +356,8 @@ export function createLobby({
     const seatNo = room.seats.indexOf(player);
     if (!action) return send(player, { t: 'reject', reason: 'Unknown action.' });
     if (game.over) return send(player, { t: 'reject', reason: 'The game is over.' });
-    if (decisionPlayer(game) !== seatNo) return send(player, { t: 'reject', reason: "It's not your move." });
+    if (action.type === 'mulligan') action.pid = seatNo; // both seats choose their opening hands at once
+    else if (decisionPlayer(game) !== seatNo) return send(player, { t: 'reject', reason: "It's not your move." });
     apply(room, seatNo, action);
   }
 
@@ -415,6 +418,7 @@ export function createLobby({
       firstPlayer: crypto.randomInt(2),
       seed: randomSeed(),
       shuffle: cryptoShuffle,
+      mulligan: true,
     });
     room.game.events = [];
     room.startedAt = Date.now();
@@ -456,7 +460,7 @@ export function createLobby({
     if (!abandoned) schedule(room);
     const clock = abandoned ? null : clockFor(room);
     room.seats.forEach((p, i) => send(p, {
-      t: 'update', actor, action, card, ...extra, clock,
+      t: 'update', actor, action: actionFor(action, actor, i), card, ...extra, clock,
       ...(extra.timeout ? { idle: { missed: room.idle[actor], limit: idleTurns } } : {}),
       state: view(game, i), events: eventsFor(events, i),
     }));
@@ -537,13 +541,23 @@ export function createLobby({
 
   // Each turn has a time limit; an attack's response window has its own, shorter one, and the time
   // spent in it doesn't count against the attacker's turn. When a clock runs out the server passes
-  // the response or ends the turn.
+  // the response or ends the turn. The opening mulligan has one clock for both seats, after which
+  // whoever is still choosing keeps the hand they were dealt.
   function schedule(room) {
     clearTimeout(room.timer);
     const game = room.game;
     if (!game || game.over) return;
     const now = Date.now();
-    if (!room.clock || room.clock.turn !== game.turn) room.clock = { turn: game.turn, turnEnds: now + turnMs, pendingSince: null, responseEnds: null };
+    if (game.mulligan) {
+      if (!room.clock?.mulligan) room.clock = { mulligan: true, ends: now + mulliganMs };
+      room.timer = setTimeout(guarded(() => {
+        for (const pid of [0, 1]) {
+          if (room.game === game && game.mulligan?.[pid]) apply(room, pid, { type: 'mulligan', pid, uids: [] }, { timeout: true });
+        }
+      }), Math.max(0, room.clock.ends - now));
+      return;
+    }
+    if (!room.clock || room.clock.mulligan || room.clock.turn !== game.turn) room.clock = { turn: game.turn, turnEnds: now + turnMs, pendingSince: null, responseEnds: null };
     const c = room.clock;
     if (game.pending && c.pendingSince === null) { c.pendingSince = now; c.responseEnds = now + responseMs; }
     if (!game.pending && c.pendingSince !== null) { c.turnEnds += now - c.pendingSince; c.pendingSince = null; c.responseEnds = null; }
@@ -557,6 +571,7 @@ export function createLobby({
   function clockFor(room) {
     const game = room.game;
     if (!game || game.over || !room.clock) return null;
+    if (room.clock.mulligan) return { left: Math.max(0, room.clock.ends - Date.now()), total: mulliganMs, mulligan: true };
     const ends = game.pending ? room.clock.responseEnds : room.clock.turnEnds;
     return { left: Math.max(0, ends - Date.now()), total: game.pending ? responseMs : turnMs, response: !!game.pending };
   }
@@ -632,6 +647,11 @@ export function view(state, seat) {
   };
 }
 
+// The opponent learns how many cards a seat replaced, not which: uids give away the deck list's order.
+function actionFor(action, actor, seat) {
+  return action.type === 'mulligan' && actor !== seat ? { type: 'mulligan', count: action.uids?.length ?? 0 } : action;
+}
+
 // Events are public except which card uid the opponent drew.
 function eventsFor(events, seat) {
   return events.map(e => (e.type === 'draw' && e.pid !== seat ? { type: 'draw', pid: e.pid } : e));
@@ -643,6 +663,7 @@ export function cleanAction(raw) {
   if (Number.isInteger(raw.uid)) action.uid = raw.uid;
   if (Number.isInteger(raw.target) || (typeof raw.target === 'string' && /^P[01]$/.test(raw.target))) action.target = raw.target;
   if (raw.boost === true) action.boost = true;
+  if (raw.type === 'mulligan') action.uids = Array.isArray(raw.uids) ? raw.uids.filter(Number.isInteger).slice(0, MAX_HAND) : [];
   return action;
 }
 

@@ -66,7 +66,7 @@ async function work() {
   const { leadTracker } = await import('../src/engine/snowball.js');
   const out = [];
   for (const job of workerData) {
-    const state = createGame({ decks: [job.aCards, job.bCards], deckIds: [job.aArch, job.bArch], seed: job.seed, firstPlayer: job.first });
+    const state = createGame({ decks: [job.aCards, job.bCards], deckIds: [job.aArch, job.bArch], seed: job.seed, firstPlayer: job.first, mulligan: true });
     const played = [new Map(), new Map()]; // card id -> turn it was first played
     const lead = leadTracker();
     // How each side played: attacks, attacks at the enemy hero, enemy monsters it destroyed.

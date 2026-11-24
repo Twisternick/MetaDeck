@@ -2,8 +2,9 @@
 // CleanupResolver, the effect classes and keyword handlers) into plain functions over a plain-data
 // state, so a match can be cloned for AI lookahead and run headless in Node for balance simulation.
 //
-// Flow: the decision player (active player, or the responder during an attack's response window)
-// picks one of legalActions(state); applyAction(state, action) validates and resolves it, appends
+// Flow: with `mulligan` on, the match opens with both players choosing which opening cards to replace
+// (once each, Hearthstone style). Then the decision player (active player, or the responder during an
+// attack's response window) picks one of legalActions(state); applyAction(state, action) validates and resolves it, appends
 // UI events to state.events and readable lines to state.log, then sweeps deaths and checks for a win.
 
 import { CARDS, deckStyle } from '../data/index.js';
@@ -18,7 +19,8 @@ import { pick, randInt, shuffleInPlace } from './rng.js';
 
 // `shuffle(list)` replaces the seeded opening shuffle. The online server shuffles with crypto randomness,
 // so a client can't brute-force the 31-bit seed from its own opening hand and learn the opponent's deck.
-export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = [null, null], seed, firstPlayer = 0, shuffle = null }) {
+// `mulligan`: both players get one chance to replace any of their opening cards before turn 1.
+export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = [null, null], seed, firstPlayer = 0, shuffle = null, mulligan = false }) {
   const state = {
     rng: (seed ?? Math.floor(Math.random() * 2 ** 31)) | 0,
     turn: 1,
@@ -34,6 +36,8 @@ export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = 
     })),
     // The House Rule in play: { id, owner, until (its last turn), keyword (Errata Week) }, or null.
     rule: null,
+    // Opening mulligan: [p0, p1], true while that player still has to choose; null once both have.
+    mulligan: mulligan ? [true, true] : null,
     pending: null,
     over: false,
     winner: null, // 0 | 1 | 'draw'
@@ -75,6 +79,7 @@ export function cloneState(state) {
     rng: (state.rng ^ 0x5bd1e995) | 0, // simulations must not "see" the real future draws
     players: state.players.map(clonePlayer),
     rule: state.rule && { ...state.rule },
+    mulligan: state.mulligan && state.mulligan.slice(),
     pending: state.pending && { ...state.pending },
     log: [],
     events: [],
@@ -101,7 +106,10 @@ function clonePlayer(p) {
 
 // ---------------------------------------------------------------- queries
 
+// During the mulligan both players choose at once (online each seat sends its own); everything else
+// that asks whose move it is takes them in seat order.
 export function decisionPlayer(state) {
+  if (state.mulligan) return state.mulligan.indexOf(true);
   return state.pending ? state.pending.responder : state.active;
 }
 
@@ -376,6 +384,7 @@ export function legalActions(state) {
   if (state.over) return [];
   const pid = decisionPlayer(state);
   const p = P(state, pid);
+  if (state.mulligan) return [{ type: 'mulligan', uids: [] }]; // keeping is always legal; any subset may go back
   const actions = [];
   const expand = (type, card, info) => {
     const variants = canBoost(state, pid, card) ? [{}, { boost: true }] : [{}];
@@ -410,8 +419,10 @@ export function legalActions(state) {
 
 export function applyAction(state, action) {
   if (state.over) return fail('The game is over.');
+  if (state.mulligan && action.type !== 'mulligan') return fail('Choose your opening hand first.');
   let result;
   switch (action.type) {
+    case 'mulligan': result = doMulligan(state, action); break;
     case 'play': result = doPlay(state, action, false); break;
     case 'respond': result = doPlay(state, action, true); break;
     case 'attack': result = doAttack(state, action); break;
@@ -433,6 +444,34 @@ function keywordEvent(state, keyword, ref, text = null, extra = {}) {
   if (ref && ref.uid !== undefined) e.uid = ref.uid; else if (ref && ref.pid !== undefined) e.pid = ref.pid;
   if (text) e.text = text;
   state.events.push(e);
+}
+
+// Replace any of the opening hand, once: { uids } are the cards going back, and `pid` (online, where both
+// seats choose at once) says whose hand it is. Replacements come off the top before the replaced cards are
+// shuffled back in, so a card you send away can't come straight back, and each one takes its card's place.
+function doMulligan(state, action) {
+  if (!state.mulligan) return fail('The opening hands are already chosen.');
+  const pid = action.pid ?? decisionPlayer(state);
+  if (!state.mulligan[pid]) return fail('You already chose your opening hand.');
+  const p = P(state, pid);
+  const uids = Array.isArray(action.uids) ? action.uids : [];
+  if (new Set(uids).size !== uids.length) return fail('Choose each card once.');
+  const out = uids.map(uid => p.hand.find(c => c.uid === uid));
+  if (out.some(c => !c)) return fail('That card is not in your opening hand.');
+  const back = [];
+  p.hand = p.hand.map(c => {
+    if (!out.includes(c) || !p.deck.length) return c;
+    back.push(strip(c));
+    return strip(p.deck.pop());
+  });
+  for (const c of back) p.deck.splice(randInt(state, p.deck.length + 1), 0, c);
+  state.mulligan[pid] = false;
+  state.events.push({ type: 'mulligan', pid, count: back.length });
+  log(state, back.length
+    ? `${says(p, 'replace', 'replaces')} ${back.length} opening card${back.length === 1 ? '' : 's'}.`
+    : `${says(p, 'keep', 'keeps')} ${p.name === 'You' ? 'your' : 'their'} opening hand.`);
+  if (!state.mulligan.includes(true)) state.mulligan = null;
+  return OK;
 }
 
 function doPlay(state, action, asResponse) {

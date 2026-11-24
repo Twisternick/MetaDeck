@@ -120,7 +120,7 @@ test('purchases run on the server; the client cannot set its own balances', asyn
 // Play a dealt vs-AI match the way the browser does (here the AI plays the human's side too), and
 // return the human's moves.
 function playDealt(deal, start) {
-  const game = createGame({ decks: [deal.myCards, deal.oppCards], deckIds: [deal.myDeck, deal.oppDeck], seed: start.seed, firstPlayer: start.firstPlayer });
+  const game = createGame({ decks: [deal.myCards, deal.oppCards], deckIds: [deal.myDeck, deal.oppDeck], seed: start.seed, firstPlayer: start.firstPlayer, mulligan: !!start.mulligan });
   const moves = [];
   while (!game.over) {
     const human = decisionPlayer(game) === 0;
@@ -142,6 +142,7 @@ test('vs-AI matches are paid only from the server replay', async () => {
   const start = await call('aistart', deal, { cookie });
   assert.equal(start.body.ok, true);
   assert.equal(start.body.difficulty, 'easy', 'a new account starts on easy');
+  assert.equal(start.body.mulligan, true, 'matches are dealt with the opening mulligan');
   const { moves, won } = playDealt(deal, start.body);
   const fin = await call('aifinish', { ticket: start.body.ticket, moves }, { cookie });
   assert.equal(fin.body.ok, true, fin.body.reason);

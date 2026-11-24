@@ -5,7 +5,7 @@ import {
   effectiveCost, findMonster, hasKeyword, decisionPlayer, attackBonuses, boostCost, canBoost, defOf,
   cloneState,
 } from '../src/engine/game.js';
-import { chooseAction } from '../src/engine/ai.js';
+import { chooseAction, chooseMulligan } from '../src/engine/ai.js';
 import { DECKS, CARDS, deckList, starterDecks, deckErrors, DECK_SIZE, MAX_COPIES } from '../src/data/index.js';
 import { rulesText } from '../src/engine/text.js';
 import { CHOSEN_TARGETINGS, START_HP } from '../src/engine/constants.js';
@@ -52,7 +52,7 @@ test('cloneState copies the whole state and shares no arrays or objects with it'
   };
   const ids = DECKS.map(d => d.id);
   for (let g = 0; g < 10; g++) {
-    const s = createGame({ decks: [deckList(ids[g]), deckList(ids[(g + 3) % 10])], seed: g, firstPlayer: g % 2 });
+    const s = createGame({ decks: [deckList(ids[g]), deckList(ids[(g + 3) % 10])], seed: g, firstPlayer: g % 2, mulligan: true });
     while (!s.over) {
       s.log.length = 0;
       s.events.length = 0;
@@ -63,6 +63,53 @@ test('cloneState copies the whole state and shares no arrays or objects with it'
       ok(applyAction(s, chooseAction(s)));
     }
   }
+});
+
+test('the mulligan swaps any opening cards once, in place, and the swapped cards can\'t come straight back', () => {
+  const s = createGame({ decks: [deckList('FPS'), deckList('RPG')], seed: 9, firstPlayer: 1, mulligan: true });
+  assert.deepEqual(s.mulligan, [true, true]);
+  assert.deepEqual(legalActions(s), [{ type: 'mulligan', uids: [] }]);
+  assert.equal(applyAction(s, { type: 'end' }).ok, false, 'no turn starts before both hands are chosen');
+
+  const p = s.players[0];
+  const before = p.hand.map(c => c.uid);
+  const top = p.deck.slice(-2).reverse().map(c => c.uid);
+  const deckSize = p.deck.length;
+  assert.equal(applyAction(s, { type: 'mulligan', uids: [before[0], before[0]] }).ok, false, 'each card once');
+  assert.equal(applyAction(s, { type: 'mulligan', uids: [999] }).ok, false, 'only cards in the hand');
+  ok(applyAction(s, { type: 'mulligan', uids: [before[0], before[2]] }));
+  assert.deepEqual(p.hand.map(c => c.uid), [top[0], before[1], top[1], ...before.slice(3)], 'replacements come off the top, in place');
+  assert.equal(p.deck.length, deckSize);
+  assert.ok(p.deck.some(c => c.uid === before[0]) && p.deck.some(c => c.uid === before[2]), 'swapped cards go back into the deck');
+  assert.deepEqual(s.events.find(e => e.type === 'mulligan'), { type: 'mulligan', pid: 0, count: 2 });
+  assert.equal(applyAction(s, { type: 'mulligan', uids: [] }).ok, true, 'the other player chooses next');
+  assert.equal(s.mulligan, null);
+  assert.equal(applyAction(s, { type: 'mulligan', uids: [] }).ok, false, 'only once');
+  assert.equal(decisionPlayer(s), 1, 'then the first player takes turn 1');
+  assert.equal(s.players[1].hand.length, 3);
+});
+
+test('online both seats choose at once: a mulligan names its player', () => {
+  const s = createGame({ decks: [deckList('FPS'), deckList('RPG')], seed: 3, mulligan: true });
+  ok(applyAction(s, { type: 'mulligan', pid: 1, uids: [s.players[1].hand[0].uid] }));
+  assert.deepEqual(s.mulligan, [true, false]);
+  assert.equal(applyAction(s, { type: 'mulligan', pid: 1, uids: [] }).ok, false);
+  ok(applyAction(s, { type: 'mulligan', pid: 0, uids: [] }));
+  assert.equal(s.mulligan, null);
+});
+
+test('the AI mulligans for a curve, and keeps everything on easy', () => {
+  const s = createGame({ decks: [deckList('FPS'), deckList('RPG')], seed: 5, mulligan: true });
+  const p = s.players[0];
+  const card = cost => Object.keys(CARDS).find(id => CARDS[id].cost === cost && !CARDS[id].isToken);
+  p.hand = [1, 3, 3, 6].map(cost => giveCard(s, 0, card(cost))).map(c => (p.hand.pop(), c));
+  p.style = 'Midrange';
+  assert.deepEqual(chooseMulligan(s, 0), [p.hand[3].uid], 'with a 1 to open, both 3s stay');
+  p.hand.shift();
+  assert.deepEqual(chooseMulligan(s, 0), [p.hand[1].uid, p.hand[2].uid], 'without one, only one 3 stays');
+  p.style = 'Aggro';
+  assert.deepEqual(chooseMulligan(s, 0), p.hand.map(c => c.uid), 'Aggro wants nothing over 2');
+  assert.deepEqual(chooseAction(s, { difficulty: 'easy' }), { type: 'mulligan', uids: [] });
 });
 
 test('every deck has exactly 40 unique, valid cards', () => {

@@ -138,6 +138,7 @@ function scoreAfter(state, pid) {
 
 export function chooseAction(state, { difficulty = 'normal' } = {}) {
   const pid = decisionPlayer(state);
+  if (state.mulligan) return { type: 'mulligan', uids: difficulty === 'easy' ? [] : chooseMulligan(state, pid) };
   const actions = legalActions(state);
   if (!actions.length) return null;
   const easy = difficulty === 'easy' && !state.pending;
@@ -180,6 +181,22 @@ export function chooseAction(state, { difficulty = 'normal' } = {}) {
     }
   }
   return best;
+}
+
+// The opening mulligan: send back what can't be played in the first few turns, the way a player hunts
+// for a curve. Aggro keeps cards costing up to 2, everyone else up to 3, and of the dearest of those
+// only one, unless the hand already has something cheaper to play first. (Easy keeps whatever it's dealt.)
+export function chooseMulligan(state, pid) {
+  const hand = state.players[pid].hand;
+  const cost = c => effectiveCost(state, c);
+  const keepUpTo = state.players[pid].style === 'Aggro' ? 2 : 3;
+  const hasEarly = hand.some(c => cost(c) < keepUpTo);
+  let threes = 0;
+  return hand.filter(c => {
+    if (cost(c) < keepUpTo) return false;
+    if (cost(c) === keepUpTo && (hasEarly || threes++ === 0)) return false;
+    return true;
+  }).map(c => c.uid);
 }
 
 const EASY_MISS_PCT = 35;

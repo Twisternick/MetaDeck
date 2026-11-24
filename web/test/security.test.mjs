@@ -27,7 +27,7 @@ before(async () => {
     site.on('exit', () => reject(new Error('serve.mjs exited')));
   });
 
-  lobby = createLobby({ turnMs: 150, responseMs: 100, graceMs: 300, idleTurns: 2, helloMs: 200, maxPerIp: 3, rate: { burst: 5, perSec: 5 } });
+  lobby = createLobby({ turnMs: 150, responseMs: 100, mulliganMs: 100, graceMs: 300, idleTurns: 2, helloMs: 200, maxPerIp: 3, rate: { burst: 5, perSec: 5 } });
   server = http.createServer((req, res) => res.end());
   server.on('upgrade', (req, socket) => acceptWebSocket(req, socket, ws => lobby.connect(ws)));
   await new Promise(r => server.listen(0, r));
@@ -221,8 +221,8 @@ test("a player can't walk out of a running match without forfeiting, and stallin
   assert.match((await b.next('error')).message, /current match/);
 
   // Nobody moves: whoever runs out the clock twice in a row forfeits.
-  const first = decisionPlayer(sa.state);
-  const warned = await a.next('update', m => m.timeout && m.actor === first);
+  const first = sa.state.active;
+  const warned = await a.next('update', m => m.timeout && m.actor === first && m.action.type === 'end');
   assert.deepEqual(warned.idle, { missed: 1, limit: 2 }, 'the client is told how close it is to forfeiting');
   const fin = await a.next('update', m => m.forfeit !== undefined, 3000);
   assert.equal(fin.state.over, true);

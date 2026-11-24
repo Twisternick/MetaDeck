@@ -47,6 +47,8 @@ const LONG_PRESS_MS = 380;
 //   after(state, view, api) runs after every render, to draw the coaching on top; api = { refresh }
 //   difficulty              'easy' makes the AI take a weaker move now and then (src/engine/ai.js)
 // shuffle: false keeps both decks in the order given (they're drawn from the end), for a stacked match.
+// The match opens with the mulligan, except a server-dealt match whose deal doesn't ask for it (one dealt
+// before it existed) and the tutorial (its deal leaves it out: the hands are stacked).
 export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate = false, online = null, onExit, onRematch, cosmetics = null, onResult = null, deal = null, script = null, difficulty = 'normal', shuffle = true }) {
   const cos = { back: 'back:classic', arena: 'arena:standard', frame: 'frame:standard', title: null, finishes: new Map(), ...cosmetics };
   // Each side's card frame and title: ours from our cosmetics, an online opponent's from the server.
@@ -64,6 +66,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     firstPlayer: deal ? deal.firstPlayer : Math.random() < 0.5 ? 0 : 1,
     seed: deal?.seed,
     shuffle: shuffle ? null : () => {},
+    mulligan: deal ? !!deal.mulligan : true,
   });
   if (!online) script?.setup?.(state);
   const moves = []; // the human's actions that the engine accepted, for the server's replay
@@ -105,6 +108,12 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     emoteOpen: false,      // online: the emote picker is open
     muted: false,          // online: the opponent's emotes are hidden
     armedLeave: false,     // online: the Leave button was clicked once and now asks to confirm
+    // The opening-hand picker: stage choose -> sent (our swap is on its way, or the opponent is still
+    // choosing) -> reveal (the replacements are dealt in) -> closed. picked: uids to swap.
+    mull: {
+      stage: spectate || !state.mulligan ? 'closed' : state.mulligan[HUMAN] ? 'choose' : 'sent',
+      picked: new Set(), el: null, row: null, button: null, status: null, clock: null, oppCount: null,
+    },
   };
   const aiControls = pid => !online && (spectate || pid === OPP);
   // Elements that can be inspected, mapped to what they show: el -> () => [def, inst]
@@ -156,6 +165,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     endPress();
     hideReveal();
     removeFx();
+    ui.mull.el?.remove();
   }
   function exit() {
     teardown();
@@ -220,6 +230,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     playEvents(events, { humanPid: spectate ? null : HUMAN });
     if (events.some(e => e.type === 'keyword' || e.type === 'damage')) ui.quietUntil = Date.now() + 1400;
     for (const e of events) {
+      if (e.type === 'mulligan' && e.pid === OPP) ui.mull.oppCount = e.count;
       if (e.type === 'play' && CARDS[e.id]) {
         ui.history.unshift({ def: CARDS[e.id], pid: e.pid, key: `${state.turn}-${e.uid}` });
         ui.history.length = Math.min(ui.history.length, 7);
@@ -283,7 +294,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     render();
     try {
       while (!state.over && !ui.exited && aiControls(decisionPlayer(state))) {
-        await delay(ui.speed);
+        await delay(state.mulligan ? 150 : ui.speed); // the AI's mulligan needs no show of thinking
         if (ui.exited) return;
         const action = script?.ai?.(state) ?? chooseAction(state, { difficulty });
         if (action.type === 'attack' || action.type === 'play' || action.type === 'respond') {
@@ -300,7 +311,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
   }
 
   function humanCanAct() {
-    return !spectate && !state.over && !ui.busy && !ui.waiting && decisionPlayer(state) === HUMAN;
+    return !spectate && !state.over && !state.mulligan && !ui.busy && !ui.waiting && decisionPlayer(state) === HUMAN;
   }
 
   // A move by the human. Offline it resolves here and the AI answers; online it goes to the server,
@@ -318,6 +329,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       }
       // Recorded as the engine takes it, not when its animation ends, so quick clicks keep their order.
       const record = a => { const res = applyLocal(a); if (res.ok) moves.push(a); return res; };
+      if (action.type === 'mulligan') return act(action, record).then(revealMulligan).then(pump);
       return act(action, record).then(pump);
     }
     stopArrow();
@@ -360,6 +372,8 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
           Object.assign(state, msg.state);
           return { ok: true, events: msg.events };
         });
+        if (mine && msg.action.type === 'mulligan') await revealMulligan();
+        if (ui.exited) return;
         ui.busy = false;
         if (msg.timeout) toast(mine ? outOfTime(msg) : "The opponent's clock ran out.", null);
         else render();
@@ -422,7 +436,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
   }
 
   function setClock(clock) {
-    ui.clock = clock ? { ends: Date.now() + clock.left, total: clock.total, response: clock.response } : null;
+    ui.clock = clock ? { ends: Date.now() + clock.left, total: clock.total, response: clock.response, mulligan: clock.mulligan } : null;
   }
 
   // Update the clock pill in place (a full render four times a second would fight the animations).
@@ -433,10 +447,15 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     if (!pill || !ui.clock) return;
     const left = Math.max(0, ui.clock.ends - Date.now());
     const secs = Math.ceil(left / 1000);
+    if (ui.mull.clock) {
+      ui.mull.clock.textContent = fmtClock(left);
+      ui.mull.clock.classList.toggle('urgent', secs <= 10);
+    }
+    const myClock = state.mulligan ? ui.mull.stage === 'choose' : decisionPlayer(state) === HUMAN;
     pill.querySelector('b').textContent = fmtClock(left);
     pill.style.setProperty('--pct', `${(left / ui.clock.total) * 100}%`);
     pill.classList.toggle('urgent', secs <= 15);
-    if (secs <= 10 && secs > 0 && secs !== ui.lastTick && decisionPlayer(state) === HUMAN && !state.over) { ui.lastTick = secs; sfx('tick'); }
+    if (secs <= 10 && secs > 0 && secs !== ui.lastTick && myClock && !state.over) { ui.lastTick = secs; sfx('tick'); }
   }
 
   // Play a card from the hand (after a click or a drop on the mat). A card you can afford to Boost
@@ -950,6 +969,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
   }
 
   function announceTurn() {
+    if (ui.mull.stage !== 'closed') return; // after the opening hands are chosen
     const key = `${state.turn}:${state.active}`;
     if (key === ui.lastTurnKey || state.over) return;
     ui.lastTurnKey = key;
@@ -1046,6 +1066,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       if (!b || b.until < Date.now()) { ui.bubbles[pid] = null; continue; }
       view.querySelector(`.hero-panel.${pid === HUMAN ? 'mine' : 'theirs'}`)?.append(h('div', { class: 'emote-bubble', role: 'status' }, b.text));
     }
+    syncMulligan();
     script?.after?.(state, view, { refresh: render });
   }
 
@@ -1089,9 +1110,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
           h('button', { class: 'emote-choice mute', role: 'menuitemcheckbox', 'aria-checked': String(ui.muted), onclick: () => { ui.muted = !ui.muted; ui.bubbles[OPP] = null; ui.emoteOpen = false; render(); } },
             ui.muted ? 'Unmute opponent' : 'Mute opponent')) : null) : null,
       online && ui.clock && !state.over ? h('span', {
-        class: `turn-pill clock-pill${decisionPlayer(state) === HUMAN ? ' mine' : ''}`,
-        title: ui.clock.response ? 'Time left to respond' : 'Time left this turn',
-      }, ui.clock.response ? 'Respond' : decisionPlayer(state) === HUMAN ? 'Your clock' : 'Their clock', h('b', null, '')) : null);
+        class: `turn-pill clock-pill${ui.clock.mulligan || decisionPlayer(state) === HUMAN ? ' mine' : ''}`,
+        title: ui.clock.mulligan ? 'Time left to choose your opening hand' : ui.clock.response ? 'Time left to respond' : 'Time left this turn',
+      }, ui.clock.mulligan ? 'Mulligan' : ui.clock.response ? 'Respond' : decisionPlayer(state) === HUMAN ? 'Your clock' : 'Their clock', h('b', null, '')) : null);
   }
 
   // Leaving a running online match forfeits it, so the first click only asks.
@@ -1312,6 +1333,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     let thinking = false;
     let cls = '';
     if (state.over) message = 'Game over';
+    else if (state.mulligan) { message = 'Choosing opening hands'; thinking = true; }
     else if (spectate) { message = `${state.players[state.active].name} is playing`; thinking = true; }
     else if (state.pending && state.pending.responder === HUMAN) {
       const att = findMonster(state, state.pending.attacker);
@@ -1379,6 +1401,131 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     }
     return h('div', { class: 'action-dock' }, button,
       ui.mode !== 'idle' ? h('span', { class: 'wait' }, 'Esc to cancel') : !humanCanAct() && !state.over ? h('span', { class: 'wait' }, 'Waiting') : null);
+  }
+
+  // ------------------------------------------------------------ mulligan
+
+  // The opening mulligan, Hearthstone style: both players see their opening hand at once, pick any cards
+  // to swap, and swap once. The picker sits beside `view` rather than in it, so the re-renders that other
+  // moves cause don't restart its animations; render() keeps it in step through syncMulligan.
+  function syncMulligan() {
+    const m = ui.mull;
+    if (m.stage === 'sent' && !state.mulligan) closeMulligan();
+    if (m.stage === 'closed') return;
+    if (!m.el) { m.el = buildMulligan(); root.append(m.el); }
+    updateMulligan();
+  }
+
+  function buildMulligan() {
+    const m = ui.mull;
+    const first = state.active === HUMAN;
+    m.row = h('div', { class: 'mull-cards' }, state.players[HUMAN].hand.map((card, i) => mullSlot(card, i)));
+    m.button = h('button', { class: 'btn primary big mull-go', onclick: confirmMulligan });
+    m.status = h('p', { class: 'mull-status', role: 'status', 'aria-live': 'polite' });
+    m.clock = online ? h('b', { class: 'mull-clock', title: 'Time left to choose' }) : null;
+    return h('div', { class: 'overlay mulligan', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mull-title', style: { '--my-deck': me.color } },
+      h('div', { class: 'mull-head' },
+        h('p', { class: `mull-order${first ? ' first' : ''}` }, first ? 'You go first' : 'You go second · one card more'),
+        h('h2', { id: 'mull-title' }, 'Starting hand'),
+        h('p', { class: 'mull-hint' }, "Choose any cards to swap for new ones. You get one swap, and the cards you swap away can't come straight back.")),
+      m.row,
+      h('div', { class: 'mull-foot' }, m.button, m.clock),
+      m.status);
+  }
+
+  function mullSlot(card, i, fresh = false) {
+    const def = defOf(card);
+    return h('button', {
+      class: `mull-slot${fresh ? ' fresh' : ''}`, type: 'button', style: { '--i': i }, 'data-uid': card.uid,
+      'aria-label': def.displayName, 'aria-pressed': 'false',
+      onclick: () => toggleMulligan(card.uid),
+      onmouseenter: e => showInspect(def, null, e.currentTarget, { tipsOnly: true }),
+      onmouseleave: hideInspect,
+    },
+      renderCard(def, { cost: effectiveCost(state, card), ownerDeckId: state.players[HUMAN].deckId, premium: isPremium(def, HUMAN), classes: frameClass(HUMAN), attrs: { 'data-tilt': '10' } }),
+      h('span', { class: 'mull-mark', 'aria-hidden': 'true' }, 'Swap'));
+  }
+
+  // Classes and labels only: a slot is rebuilt only when its card is swapped for another.
+  function updateMulligan() {
+    const m = ui.mull;
+    const choosing = m.stage === 'choose';
+    for (const slot of m.row.children) {
+      const out = m.picked.has(Number(slot.dataset.uid)) && m.stage !== 'reveal';
+      slot.classList.toggle('out', out);
+      slot.classList.toggle('locked', !choosing);
+      slot.setAttribute('aria-pressed', String(out));
+      slot.setAttribute('aria-disabled', String(!choosing));
+    }
+    const n = m.picked.size;
+    m.button.disabled = !choosing;
+    m.button.textContent = !choosing ? 'Ready' : n ? `Swap ${n} card${n === 1 ? '' : 's'}` : 'Keep hand';
+    m.status.classList.toggle('thinking', m.stage === 'sent' && !ui.waiting);
+    if (m.stage === 'reveal') return; // revealMulligan writes its own line
+    m.status.textContent = m.stage === 'sent'
+      ? (ui.waiting ? 'Swapping…' : 'Waiting for your opponent to choose')
+      : n ? 'Swapped cards go back into your deck.' : '';
+  }
+
+  function toggleMulligan(uid) {
+    const m = ui.mull;
+    if (m.stage !== 'choose') return;
+    if (m.picked.has(uid)) m.picked.delete(uid); else m.picked.add(uid);
+    sfx(m.picked.has(uid) ? 'pickup' : 'drop');
+    updateMulligan();
+  }
+
+  function confirmMulligan() {
+    const m = ui.mull;
+    if (m.stage !== 'choose') return;
+    const uids = state.players[HUMAN].hand.filter(c => m.picked.has(c.uid)).map(c => c.uid);
+    m.stage = 'sent';
+    sfx('click');
+    submit({ type: 'mulligan', uids });
+  }
+
+  // Our swap went through: the swapped cards drop away and their replacements flip in, in the same
+  // places. Then the picker waits for the opponent, or closes and the first turn begins.
+  async function revealMulligan() {
+    const m = ui.mull;
+    if (!m.el) return;
+    m.stage = 'reveal';
+    m.status.textContent = '';
+    updateMulligan();
+    const hand = state.players[HUMAN].hand;
+    const slots = [...m.row.children];
+    const swapped = hand.map((card, i) => ({ card, slot: slots[i] })).filter(x => x.slot && Number(x.slot.dataset.uid) !== x.card.uid);
+    if (swapped.length) {
+      for (const { slot } of swapped) slot.classList.add('leaving');
+      await delay(motionOK() ? 340 : 0);
+      if (ui.exited || !m.el) return;
+      swapped.forEach(({ card, slot }, k) => {
+        slot.replaceWith(mullSlot(card, k, true));
+        sfx('flip', { delay: k * 120 });
+      });
+      updateMulligan();
+      m.status.textContent = `${swapped.length} new card${swapped.length === 1 ? '' : 's'}`;
+    }
+    await delay(!motionOK() ? 500 : swapped.length ? 1000 + swapped.length * 120 : 450);
+    if (ui.exited || !m.el) return;
+    m.stage = 'sent';
+    render(); // closes the picker if the opponent has chosen too
+  }
+
+  function closeMulligan() {
+    const m = ui.mull;
+    m.stage = 'closed';
+    const el = m.el;
+    Object.assign(m, { el: null, row: null, button: null, status: null, clock: null });
+    hideInspect();
+    if (el) {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), motionOK() ? 320 : 0);
+    }
+    if (m.oppCount !== null) {
+      const n = m.oppCount;
+      setTimeout(() => { if (!ui.exited && !ui.toast) toast(`${state.players[OPP].name} ${n ? `swapped ${n} card${n === 1 ? '' : 's'}` : 'kept their hand'}.`, null); }, 1500);
+    }
   }
 
   // Boost is optional: the card, what the Boost adds, and a choice to spend the Nitro or keep it.

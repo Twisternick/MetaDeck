@@ -158,7 +158,7 @@ export async function signOut() {
 }
 
 // A vs-AI match for an account is dealt by the server and checked by it at the end (server/ai-match.mjs).
-// startAiMatch resolves to { ok, ticket, seed, firstPlayer }; finishAiMatch to { ok, won, out } and
+// startAiMatch resolves to { ok, ticket, seed, firstPlayer, difficulty, mulligan }; finishAiMatch to { ok, won, out } and
 // updates the profile with the rewards.
 export async function startAiMatch(deal) {
   return manage('aistart', deal);
