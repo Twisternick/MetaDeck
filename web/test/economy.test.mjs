@@ -6,7 +6,7 @@ import {
   upgrade, openPack, buyPack, PACK_SIZE, LEGENDARY_PITY, recordMatch, seasonReward, SEASON_TIERS, claimSeason,
   TIER_XP, COSMETICS, buyCosmetic, equipCosmetic, buySeasonPass, creditGems, rerollQuest, MAX_QUESTS,
   DAILY_WIN_GOLD_CAP, archLevel, ownedTotal, craftCost, dustValue, runOp, addPacks,
-  upgradeCost, bestFinish, HOLO_CHANCE,
+  upgradeCost, bestFinish, HOLO_CHANCE, SEASON_PASS_GEMS,
 } from '../src/data/economy.js';
 import { nextRandom } from '../src/engine/rng.js';
 
@@ -104,6 +104,13 @@ test('matches pay Gold (capped daily), quest rewards, season XP and archetype le
 test('season track: every tier has a reward on both tracks, premium needs the pass', () => {
   for (let t = 1; t <= SEASON_TIERS; t++) for (const track of ['free', 'premium']) assert.ok(seasonReward(track, t), `${track} ${t}`);
   for (const c of COSMETICS.filter(c => c.season)) assert.equal(seasonReward(c.season.track, c.season.tier).id, c.id);
+  let gems = 0;
+  for (let t = 1; t <= SEASON_TIERS; t++) {
+    const free = seasonReward('free', t), prem = seasonReward('premium', t);
+    if (prem.type === 'gems') assert.equal(free.type, 'gems', `free tier ${t} pays Gems like premium`);
+    for (const r of [free, prem]) if (r.type === 'gems') gems += r.n;
+  }
+  assert.ok(gems >= SEASON_PASS_GEMS, `a full season returns ${gems} of the ${SEASON_PASS_GEMS}-Gem pass`);
   const p = newProfile(at());
   p.season.xp = TIER_XP * 5;
   assert.ok(claimSeason(p, 'free', 5));

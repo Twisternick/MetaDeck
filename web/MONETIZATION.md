@@ -48,6 +48,7 @@ The first 100 accounts (`FOUNDER` in `economy.js`; `FOUNDER_SLOTS` on the server
 
 - A season is a calendar month: 40 tiers of 500 XP. A win is worth 100 XP, a loss 50, online games ×1.5, and every quest +300.
 - The free track gives Gold, Dust, a Mixed pack every 5 tiers, an arena at tier 20 and a card back at tier 30. The premium track (1000 Gems) adds exclusive cosmetics, premium cards, extra packs and Gems back.
+- Gems sit on 8 tiers (3, 6, 9, 18, 21, 27, 33, 39): 100 on premium and 25 on free at each. A full season returns 1000 Gems (800 premium + 200 free), the whole pass price.
 - One new daily quest arrives each day, up to 3 at a time, and you can swap one per day.
 
 ## Before charging real money

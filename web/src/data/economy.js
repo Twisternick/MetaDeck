@@ -451,19 +451,24 @@ export const SEASON_TIERS = 40;
 export const TIER_XP = 500;
 export const seasonTier = p => Math.min(SEASON_TIERS, Math.floor(p.season.xp / TIER_XP));
 
-// What each tier gives. The free track pays out Gold, Dust and packs; the premium track adds
-// cosmetics, premium and hologram cards, extra packs and some of its Gems back.
+// Gems on each tier where the premium track pays Gems; the free track pays Gems on those tiers too.
+// Together they return the whole pass price over a full season (8 tiers × 125 = 1000).
+export const SEASON_GEMS = { free: 25, premium: 100 };
+
+// What each tier gives. The free track pays out Gold, Dust, packs and some Gems; the premium track
+// adds cosmetics, premium and hologram cards, extra packs and more Gems.
 export function seasonReward(track, tier) {
   const cos = COSMETICS.find(c => c.season?.track === track && c.season.tier === tier);
   if (cos) return { type: 'cosmetic', id: cos.id };
   if (track === 'free') {
     if (tier % 5 === 0) return { type: 'pack', kind: 'any', n: 1 };
+    if (seasonReward('premium', tier).type === 'gems') return { type: 'gems', n: SEASON_GEMS.free };
     return tier % 2 ? { type: 'gold', n: 40 } : { type: 'dust', n: 40 };
   }
   if (tier % 5 === 0) return { type: 'pack', kind: 'any', n: 2 };
   if (tier === 28 || tier === 36) return { type: 'holoCard', rarity: tier === 36 ? 'epic' : 'rare' };
   if (tier % 4 === 0) return { type: 'premiumCard', rarity: tier >= 24 ? 'epic' : 'rare' };
-  if (tier % 3 === 0) return { type: 'gems', n: 75 };
+  if (tier % 3 === 0) return { type: 'gems', n: SEASON_GEMS.premium };
   return tier % 2 ? { type: 'gold', n: 60 } : { type: 'dust', n: 60 };
 }
 
