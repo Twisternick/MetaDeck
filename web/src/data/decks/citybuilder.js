@@ -32,7 +32,7 @@ export default {
     M('CTY_M25_Skyscraper', 'Skyscraper', 6, 4, 8, ['Guard', 'District'], [], NEW),
     M('CTY_M15_UrbanColossus', 'Urban Colossus', 7, 6, 6, [], [fx('SummonToken', 4, 'None', { token: 'token_citizen' })]),
 
-    S('CTY_S01_ZoningLaw', 'Zoning Law', 1, [fx('Suppress', 0, 'EnemyMonster')], QUICK),
+    S('CTY_S01_ZoningLaw', 'Zoning Law', 1, [fx('Suppress', 0, 'EnemyMonster'), fx('Draw', 1)], QUICK),
     S('CTY_S02_TradeRoute', 'Trade Route', 1, [fx('Draw', 1), fx('Draw', 1, 'None', { cond: 'ControlsDistrict' })]),
     S('CTY_S03_ConstructDistrict', 'Construct District', 1, [fx('SummonToken', 1, 'None', { token: 'token_district_block' })]),
     S('CTY_S05_TaxHike', 'Tax Hike', 2, [fx('DiscardRandom', 1, 'EnemyPlayer')]),
@@ -44,7 +44,7 @@ export default {
     S('CTY_S07_UrbanExpansion', 'Urban Expansion', 3, [fx('GainMaxBandwidth', 1), fx('SummonToken', 1, 'None', { token: 'token_citizen' })]),
     S('CTY_S08_IndustrialBoom', 'Industrial Boom', 3, [fx('Draw', 2)]),
     S('CTY_S12_EminentDomain', 'Eminent Domain', 4, [fx('Destroy', 0, 'LowCostNonDistricts'), fx('GainMaxBandwidth', 1)], NEW),
-    S('CTY_S15_CityCurfew', 'City Curfew', 4, [fx('Suppress', 0, 'AllEnemyMonsters')], NEW),
+    S('CTY_S15_CityCurfew', 'City Curfew', 3, [fx('Suppress', 0, 'AllEnemyMonsters')], NEW),
     S('CTY_S09_GoldenAge', 'Golden Age', 5, [fx('Buff', 2, 'AllFriendlyMonsters')]),
     S('CTY_S10_LandmarkConstruction', 'Landmark Construction', 6, [fx('SummonToken', 1, 'None', { token: 'token_landmark' })]),
   ],

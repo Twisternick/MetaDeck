@@ -860,3 +860,66 @@ The first Aggro weights went face on 77% of attacks but won only 41%: with 35 HP
 **Starters retuned for it.** Playing to plan shifted the starters (40%–63%), so a pass restored decks that had drifted off their plan in the starter pass and evened out the ends: Fright Night (Aggro) dropped its two 6-cost Things in the Walls and its defensive 1/3s for Plague Rats, Banshees, Cursed Relics and Night Falls; Team Spirit runs two Star Quarterbacks again; Adventuring Party is now **Midrange** (its heroes Level Up over several turns, which is a board plan rather than a race) and runs Paladins and Guardian Golems. **Tactical Breacher** (FPS) is now 3/2 Rush (was 2/2): the cheap Rush cards were the weak point of Blitz Squad's race.
 
 **Result** (300 games per pairing): every starter wins between **42% and 61%**. Top: Team Spirit 61%, Restless Dead and Arcane Academy 57%. Bottom: Blitz Squad 42%, Defensive Line and Fright Night 43%. Aggro is still the weakest style overall (45%), because a race against 35 HP heroes is hard; it's the first thing to look at if aggro decks feel weak in real play.
+
+## Style pass: aggro up, ramp and the top lists down
+
+The 2026-11-24 meta report (435,000 games, 1,000 per matchup) had the play styles spread from Aggro 43% to Ramp 57%, and the starters from 40% (Blitz Squad) to 60% (Team Spirit). Every genre already had at least one starter at 49% or better, so this pass went after the style gap and the outliers. It used the variant round robin plus a new check: swap each card of one list for a weak filler card and see how far that list's win rate moves. That shows which cards carry a list and which do worse than filler.
+
+**Aggro: cheap bodies survive a ping.** Control decks sweep with 1 damage (Frag Grenade, Demolition Expert, Overwatch Sentry, Proximity Mine), so x/1 one-drops died to every sweeper, and they topped the under-performing list. Overwatch beat Blitz Squad 87%.
+
+| Card | Before | After |
+|---|---|---|
+| Sidearm Specialist (FPS) | 1 · 2/1 · Rush | 1 · 2/2 · Rush |
+| Shotgun Enforcer (FPS) | 2 · 3/2 | 2 · 3/3 |
+| Smoke Screen (FPS), Fog of War (Strategy) | 1 · Quick · Stealth this turn | 1 · Quick · Stealth this turn. Draw a card. |
+| Possessed Vermin (Horror) | 1 · 2/1 · Fear | 1 · 2/2 · Fear |
+| Infected Host (Horror) | 2 · 2/3 · Fear | 2 · 3/3 · Fear |
+| Cult Devourer (Horror) | 3 · 3/3 · Devour | 3 · 3/4 · Devour |
+| Street Racer (Racing) | 1 · 2/1 · Rush | 1 · 2/2 · Rush |
+| Burnout Specialist (Racing) | 3 · 3/2 · Rush, Slipstream | 3 · 3/3 · Rush, Slipstream |
+| Turbo Charger (Racing) | 2 mana | 1 mana |
+
+A first try also gave Designated Marksman and Spec Ops Infiltrator +1 health; Blitz Squad jumped from 41% to 55%, so those two were put back.
+
+**Ramp and the top lists.** Swapping out Arcane Academy's single Ancient Dragon cost the list 12 points, and Loot Drop was worth as much again. Team Spirit has no single carry card: it is a pile of solid Guards plus the go-wide package, so its list now leans further toward going wide.
+
+| Card or list | Before | After |
+|---|---|---|
+| Ancient Dragon (RPG) | 8 · 7/7 | 8 · 6/6 (still deals 2 to every enemy monster) |
+| Loot Drop (RPG) | 4 · Draw 3 | 5 · Draw 3 |
+| Landmark (City Builder token, from Landmark Construction) | 6/8 Guard | 5/8 Guard |
+| Star Quarterback (Sports) | 4 · 3/4 · +1/+1 to your other monsters | 5 mana, the same as Overtime Push and Golden Age |
+| Team Spirit list | 2× Defense Coordinator, 2× Veteran Coach, 1× Draft Day Pick, 1× Team Synergy | one of each of the first two, two of each of the last two |
+| Bone Collector (Horror) | 3 · 2/3 | 3 · 1/3 (Restless Dead only) |
+| Necromancer (Horror) | 5 · 3/4 · Revive | 5 · 3/3 · Revive |
+| Booster Pack (Card Game) | 3 · 1/3 · Guard · Death: draw 2 | 3 · 2/3 · Guard · Death: draw 1 |
+
+Eminent Domain was also tried at 5 mana. It is Red Tape's answer to aggro as well as Skyline's ramp, and Red Tape fell to 42%, so it stayed at 4.
+
+**Control lists that ran filler.** Each of these lists ran its own identity cards, and they did worse than a vanilla 1-drop:
+
+| Card or list | Before | After |
+|---|---|---|
+| Zoning Law (City Builder), Timeout (Sports) | 1 · Quick · Suppress a monster | 1 · Quick · Suppress a monster. Draw a card. |
+| City Curfew (City Builder) | 4 mana | 3 mana |
+| Warp Pipe (Platformer) | 4 mana | 3 mana |
+| Red Tape list | 1× Emergency Services | 1× Infrastructure Overseer |
+| Turtle Defense list | 2× Frame Trap, 1× Shoto Master | 2× Shoto Master, 1× Super Meter Veteran |
+| Defensive Line list | 1× Hail Mary | 1× MVP Contender |
+
+Card draw on cheap disruption turned out to be the strongest lever in the game. Tax Hike drawing a card put Red Tape at 62%, and Comeback Season always drawing put Defensive Line at 58%, so both kept their old text.
+
+**Result** (300 games per pairing, 130,500 games):
+
+```
+Leader wins: turn 6 69% · turn 8 70% · turn 12 73% · first player wins 49% · avg length 23.3 turns
+
+Style      Before  After
+Aggro       43%     48%
+Midrange    53%     50%
+Combo       53%     51%
+Ramp        57%     53%
+Control     48%     49%
+```
+
+Every starter now wins between **43% and 56%** (it was 40% to 60%). Top: Restless Dead 56%, Team Spirit 55%. Bottom: Fast Break 43%, Warp Zone 44%. Blitz Squad is at 48% (it was 40%). Each genre's best starter wins 51% to 56%. Matchups at 20% or worse fell from 28 to 16. Most of what's left is Fortress against the Card Game lists (12–18%): Errata turns a 0-Attack wall into a dead card, which is the counter the House Rules pass designed.

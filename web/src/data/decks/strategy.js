@@ -35,7 +35,7 @@ export default {
       fx('DealDamage', 2, 'EnemyPlayer', { trigger: 'turnEnd' }),
     ]),
 
-    S('STR_S01_FogOfWar', 'Fog of War', 1, [fx('GrantKeywordThisTurn', 0, 'FriendlyMonster', { keyword: 'Stealth' })], QUICK),
+    S('STR_S01_FogOfWar', 'Fog of War', 1, [fx('GrantKeywordThisTurn', 0, 'FriendlyMonster', { keyword: 'Stealth' }), fx('Draw', 1)], QUICK),
     S('STR_S02_TradeAgreement', 'Trade Agreement', 1, [fx('Draw', 1)]),
     S('STR_S03_BuildStructure', 'Build Structure', 2, [fx('SummonToken', 1, 'None', { token: 'token_barricade' })]),
     S('STR_S05_FortifyPosition', 'Fortify Position', 2, [fx('Buff', 0, 'FriendlyMonster', { attack: 0, health: 2 }), fx('GrantKeyword', 0, 'FriendlyMonster', { keyword: 'Fortify' })]),

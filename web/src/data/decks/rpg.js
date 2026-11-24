@@ -30,7 +30,7 @@ export default {
     M('RPG_M24_PartyLeader', 'Party Leader', 5, 4, 5, [], [fx('GainXP', 1, 'AllOtherFriendlyMonsters')], NEW),
     M('RPG_M25_HighPriestess', 'High Priestess', 5, 3, 6, [], [fx('Heal', 2, 'FriendlyPlayer', { trigger: 'turnEnd' })], NEW),
     M('RPG_M15_FinalBoss', 'Raid Boss', 7, 7, 8, ['Guard']),
-    M('RPG_M18_AncientDragon', 'Ancient Dragon', 8, 7, 7, [], [fx('DealDamage', 2, 'AllEnemyMonsters')], NEW),
+    M('RPG_M18_AncientDragon', 'Ancient Dragon', 8, 6, 6, [], [fx('DealDamage', 2, 'AllEnemyMonsters')], NEW),
 
     S('RPG_S01_GainXP', 'Gain XP', 1, [fx('GainXP', 2, 'FriendlyMonster')]),
     S('RPG_S02_DungeonMap', 'Dungeon Map', 1, [fx('Draw', 1)]),
@@ -44,7 +44,7 @@ export default {
     S('RPG_S11_EnchantArmor', 'Enchant Armor', 3, [fx('Equip', 0, 'FriendlyMonster', { attack: 0, health: 3, keyword: 'Fortify' })], NEW),
     S('RPG_S15_LevelGrind', 'Level Grind', 3, [fx('GainXP', 1, 'AllFriendlyMonsters'), fx('Draw', 1)], NEW),
     S('RPG_S08_ReviveAlly', 'Revive Ally', 4, [fx('Revive')]),
-    S('RPG_S09_LootDrop', 'Loot Drop', 4, [fx('Draw', 3)]),
+    S('RPG_S09_LootDrop', 'Loot Drop', 5, [fx('Draw', 3)]),
     S('RPG_S12_Fireball', 'Fireball', 4, [fx('DealDamage', 5, 'EnemyCharacter')], NEW),
     S('RPG_S10_FinalBossRaid', 'Final Boss Raid', 6, [fx('DealDamage', 3, 'AllEnemyMonsters'), fx('GainXP', 1, 'AllFriendlyMonsters')]),
   ],

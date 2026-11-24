@@ -19,7 +19,7 @@ export default {
     M('CCG_M09_RulesLawyer', 'Rules Lawyer', 3, 2, 3, [], [fx('Objection', 0, 'EnemyPlayer')], NEW),
     M('CCG_M10_RareCard', 'Rare Card', 3, 4, 2, [], [fx('Draw', 1, 'None', { trigger: 'death' })]),
     M('CCG_M16_CardShark', 'Card Shark', 3, 2, 3, [], [fx('DealDamage', 1, 'RandomEnemyMonster', { trigger: 'draw' })], NEW),
-    M('CCG_M17_BoosterPack', 'Booster Pack', 3, 1, 3, ['Guard'], [fx('Draw', 2, 'None', { trigger: 'death' })], NEW),
+    M('CCG_M17_BoosterPack', 'Booster Pack', 3, 2, 3, ['Guard'], [fx('Draw', 1, 'None', { trigger: 'death' })], NEW),
     M('CCG_M21_CardCollector', 'Card Collector', 3, 1, 2, ['Topdeck'], [fx('Draw', 1)], NEW),
     M('CCG_M22_Netdecker', 'Netdecker', 3, 3, 3, [], [fx('CopyBestHandCard', 1)], NEW),
     M('CCG_M11_ReprintBeast', 'Reprint Beast', 4, 4, 5, ['Copy']),

@@ -320,7 +320,7 @@ export const GUIDES = {
       'Turtle Defense': {
         plan: 'Let the enemy attack into you. Counter fighters strike first when attacked, Guards make sure they’re the ones getting hit, and Projectile Zoner and Whiff Punish finish off the damaged attackers.',
         early: '[M04] and [M12] have Counter. [M20] is a Guard with Counter, so attackers have to hit it.',
-        mid: '[M22] is another Counter Guard. [M14] pings an enemy every turn end, and [S05] destroys a damaged monster. [M07] and [M23] Suppress and Silence threats.',
+        mid: '[M22] is another Counter Guard. [M14] pings an enemy every turn end, [M15] deals 2 damage as it lands, and [S05] destroys a damaged monster. [M07] and [M23] Suppress and Silence threats.',
         late: '[M17] makes your other monsters hit harder, and [M24] is a 6/6 Counter that deals 2 damage as it lands.',
         keyCards: [
           ['M20', 'A 1/4 Guard with Counter: attackers must hit it, and it hits first.'],
@@ -329,7 +329,7 @@ export const GUIDES = {
         ],
         tips: [
           'Don’t attack into the enemy unless you have to. This list wins on defense.',
-          '[S13] is Quick: shrink an attacker by 2 and stop it attacking next turn.',
+          '[S01] is Quick: shield a Counter fighter as it’s attacked, so it strikes first and takes no damage.',
         ],
       },
       'Final Round': {
@@ -392,7 +392,7 @@ export const GUIDES = {
       'Team Spirit': {
         plan: 'Go wide with teammates and buff the whole roster. Every team-wide buff is worth more with every monster on the board.',
         early: '[M01], [M02], [M16] and [M20] fill the board. [S13] adds a Benchwarmer and draws.',
-        mid: '[M06] and [M10] grow the team, and [M22] draws. [M12] holds the front, and [S06] gives everyone +0/+2.',
+        mid: '[M23] adds two more Benchwarmers, [M06] gives the team +1 Attack and [M22] draws. [S04] gives everyone +1/+1, and [S06] gives everyone +0/+2.',
         late: '[M17] gives your other monsters +1/+1, and [M18] draws when you attack three times. [S09] and [M15] are single copies to close.',
         keyCards: [
           ['M17', '+1/+1 to every other monster you control.'],

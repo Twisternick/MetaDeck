@@ -6,12 +6,12 @@ export default {
   color: '#7f9a3c',
   tagline: 'Stealthy openers, Suppression, and Headshot finishers on damaged targets.',
   cards: [
-    M('FPS_M01_SidearmSpecialist', 'Sidearm Specialist', 1, 2, 1, ['Rush']),
+    M('FPS_M01_SidearmSpecialist', 'Sidearm Specialist', 1, 2, 2, ['Rush']),
     M('FPS_M02_ReconRookie', 'Recon Rookie', 1, 1, 2, ['Stealth']),
     M('FPS_M21_ReconDrone', 'Recon Drone', 1, 1, 1, ['Drone', 'Stealth'], [fx('Draw', 1, 'None', { trigger: 'death' })], NEW),
     M('FPS_M24_ProximityMine', 'Proximity Mine', 1, 0, 2, ['Guard'], [fx('DealDamage', 2, 'RandomEnemyMonster', { trigger: 'death' })], NEW),
     M('FPS_M03_SmokeRunner', 'Smoke Runner', 2, 2, 3, ['Stealth']),
-    M('FPS_M05_ShotgunEnforcer', 'Shotgun Enforcer', 2, 3, 2),
+    M('FPS_M05_ShotgunEnforcer', 'Shotgun Enforcer', 2, 3, 3),
     M('FPS_M06_CombatMedic', 'Combat Medic', 2, 2, 2, [], [fx('Buff', 1, 'OtherFriendlyMonster')]),
     M('FPS_M07_CoverEngineer', 'Cover Engineer', 2, 1, 4, ['Guard']),
     M('FPS_M08_DroneSpotter', 'Drone Spotter', 2, 1, 2, ['Drone'], [fx('Draw', 1)]),
@@ -34,7 +34,7 @@ export default {
     M('FPS_M30_GunshipPilot', 'Gunship Pilot', 6, 4, 5, [], [fx('DealDamage', 1, 'AllEnemyMonsters')], NEW),
     M('FPS_M20_TitanOperator', 'Titan Operator', 7, 7, 7, ['Suppression']),
 
-    S('FPS_S02_SmokeScreen', 'Smoke Screen', 1, [fx('GrantKeywordThisTurn', 0, 'FriendlyMonster', { keyword: 'Stealth' })], QUICK),
+    S('FPS_S02_SmokeScreen', 'Smoke Screen', 1, [fx('GrantKeywordThisTurn', 0, 'FriendlyMonster', { keyword: 'Stealth' }), fx('Draw', 1)], QUICK),
     S('FPS_S07_SuppressingFire', 'Suppressing Fire', 1, [fx('DebuffAttack', 2, 'EnemyMonster')], QUICK),
     S('FPS_S13_TacticalReload', 'Tactical Reload', 1, [fx('Draw', 1), fx('Draw', 1, 'None', { cond: 'FriendlyAttackedThisTurn' })], NEW),
     S('FPS_S03_Flashbang', 'Flashbang', 2, [fx('DealDamage', 1, 'EnemyMonster'), fx('Suppress', 0, 'EnemyMonster')]),
