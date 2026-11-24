@@ -185,7 +185,14 @@ The server copies the database to `BACKUP_DIR` shortly after it starts and then 
   ```
 
   Shows per day: visitors, sign-ups, matches started, matches recorded and packs opened, plus how many new accounts came back on day 1 and in days 2–7. Guests are counted without cookies (a daily-rotating hash), so no cookie banner is needed.
-- The admin tools (`users`, `grant`, `set-password`, `maintenance`, `backup`, `reports`, `moderate`) need the same `DATA_DIR` as the server. Run them from a terminal where you've run `tools\windows\server-env.cmd` first, or set `DATA_DIR` yourself.
+- **Replays:** every match the server records (signed-in vs-AI and online) keeps a replay of every move, the AI's included.
+
+  ```bash
+  npm run replay -- --list --days 7
+  ```
+
+  Lists the recorded matches by id. `npm run replay -- <id>` plays one again and checks it ends the same way; add `--log` to print everything that happened, turn by turn. A replay is played under the card data of the day it was recorded, so balance changes don't alter it. A change to the rules code can, and the tool says so. Replays name no player: the match record says who played, and deleting an account clears that.
+- The admin tools (`users`, `grant`, `set-password`, `maintenance`, `backup`, `reports`, `moderate`, `replay`) need the same `DATA_DIR` as the server. Run them from a terminal where you've run `tools\windows\server-env.cmd` first, or set `DATA_DIR` yourself.
 
 ## Payments (Gems for real money)
 

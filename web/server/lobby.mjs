@@ -20,7 +20,8 @@
 //
 // With `accounts` (server/accounts.mjs), a signed-in player plays under their account name, may only
 // bring cards their account owns, and is paid their match rewards by the server when the match ends.
-// Every finished match is written to the database's match history.
+// Every finished match is written to the database's match history, with a replay of every move
+// (engine/replay.js): the deck order the crypto shuffle dealt and the seed each move was played under.
 //
 // With `social` (server/social.mjs) as well:
 //   - Quick find pairs players by hidden rating: each waits for an opponent within RATING_WINDOW of
@@ -39,7 +40,9 @@ import { createGame, applyAction, decisionPlayer } from '../src/engine/game.js';
 import { getDeck, deckErrors } from '../src/data/index.js';
 import { START_HP, MAX_HAND } from '../src/engine/constants.js';
 import { missingCards, founderTitle, loadoutFor } from '../src/data/economy.js';
-import { logMatch, logCards } from './db.mjs';
+import { logMatch, logCards, logReplay } from './db.mjs';
+import { RULES } from './replays.mjs';
+import { REPLAY_FORMAT, recordShuffle } from '../src/engine/replay.js';
 import { cardLog } from '../src/engine/card-log.js';
 import { offensiveName } from './names.mjs';
 
@@ -412,15 +415,10 @@ export function createLobby({
   function startGame(room) {
     const [a, b] = room.seats;
     const names = [a.name, b.name === a.name ? `${b.name} (2)` : b.name];
-    room.game = createGame({
-      decks: [a.deck.cards, b.deck.cards],
-      deckIds: [a.deck.archetype, b.deck.archetype],
-      names,
-      firstPlayer: crypto.randomInt(2),
-      seed: randomSeed(),
-      shuffle: cryptoShuffle,
-      mulligan: true,
-    });
+    const deal = { decks: [[...a.deck.cards], [...b.deck.cards]], deckIds: [a.deck.archetype, b.deck.archetype], firstPlayer: crypto.randomInt(2), seed: randomSeed(), mulligan: true };
+    const dealt = recordShuffle(cryptoShuffle);
+    room.game = createGame({ ...deal, names, shuffle: dealt.shuffle });
+    room.replay = { format: REPLAY_FORMAT, kind: 'online', ...deal, order: dealt.order, moves: [] };
     room.cards = cardLog();
     room.cards.watch(room.game);
     room.first = room.game.active;
@@ -450,7 +448,8 @@ export function createLobby({
     const card = action.type === 'play' || action.type === 'respond'
       ? game.players[actor].hand.find(c => c.uid === action.uid)?.id ?? null
       : null;
-    game.rng = randomSeed(); // nothing a client has seen can predict this move's random outcomes
+    const rng = game.rng = randomSeed(); // nothing a client has seen can predict this move's random outcomes
+    const applied = structuredClone(action);
     const res = applyAction(game, action);
     if (!res.ok) {
       game.events = [];
@@ -458,6 +457,7 @@ export function createLobby({
       return;
     }
     const events = game.events.splice(0);
+    room.replay?.moves.push([actor, applied, rng]);
     room.cards?.watch(game, events);
     // Several turns in a row with no move at all: treat the match as abandoned rather than stall the opponent.
     room.idle[actor] = extra.timeout && action.type === 'end' ? room.idle[actor] + 1 : extra.timeout ? room.idle[actor] : 0;
@@ -491,6 +491,7 @@ export function createLobby({
         first: room.first === i, score: winner === null ? 0.5 : winner === i ? 1 : 0, cards,
       }));
     }
+    if (room.replay) logReplay(accounts.db, { match, rules: RULES, replay: { ...room.replay, winner, turns: game.turn, ending: game.ending ?? 'hero' } });
     room.seats.forEach((p, i) => {
       if (!p.account) return;
       const out = accounts.recordOnline(p.account, {

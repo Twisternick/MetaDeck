@@ -14,6 +14,9 @@
 //   purchases real-money Gem purchases (server/payments.mjs): kept for accounting even if the account goes
 //   webhook_events  ids of payment webhooks already handled, so a retried one does nothing
 //   feedback  bug reports, ideas and balance notes from the Feedback dialog (npm run feedback)
+//   match_cards    what happened to each side's cards in a match (engine/card-log.js), for card stats
+//   match_replays  every action of a match, to play it again (engine/replay.js, npm run replay)
+//   card_sets      each version of the card data a replay was played with, stored once
 //
 // Schema changes are numbered steps in MIGRATIONS, tracked by PRAGMA user_version: add a step, never
 // edit one that has shipped.
@@ -96,6 +99,13 @@ const MIGRATIONS = [
      first INTEGER NOT NULL, score REAL NOT NULL, cards TEXT NOT NULL, PRIMARY KEY (match, seat)
    );
    CREATE INDEX match_cards_deck ON match_cards(deck, at);`,
+  // 8: replays (engine/replay.js). `cards` and `engine` fingerprint the card data and the rules code the
+  // match was played under; card_sets keeps each version of the card data, so an old replay can be played
+  // under the cards it was played with. Like match_cards, a replay names no player.
+  `CREATE TABLE match_replays (
+     match INTEGER PRIMARY KEY, at TEXT NOT NULL, cards TEXT NOT NULL, engine TEXT NOT NULL, data TEXT NOT NULL
+   );
+   CREATE TABLE card_sets (id TEXT PRIMARY KEY, at TEXT NOT NULL, cards TEXT NOT NULL);`,
 ];
 
 // Open (or create) the database and bring its schema up to date. `file` null or ':memory:' keeps it in memory.
@@ -152,6 +162,24 @@ export function logCards(db, { match, seat, kind, deck, style = null, first, sco
 }
 
 // Copy the live database to <dir>/metadeck-YYYY-MM-DD.db (a consistent snapshot, safe while the server
+// Record a match's replay (engine/replay.js) for a match logMatch recorded. `rules` is server/replays.mjs
+// RULES: the fingerprints of the card data and rules code, plus the card data itself, kept once per version.
+export function logReplay(db, { match, replay, rules, at = new Date() }) {
+  const when = at.toISOString();
+  db.prepare('INSERT OR IGNORE INTO card_sets (id, at, cards) VALUES (?, ?, ?)').run(rules.cards, when, rules.cardsJson);
+  db.prepare('INSERT OR REPLACE INTO match_replays (match, at, cards, engine, data) VALUES (?, ?, ?, ?, ?)')
+    .run(match, when, rules.cards, rules.engine, JSON.stringify(replay));
+}
+
+// A match's replay as { match, at, cards, engine, replay, cardSet }, or null. cardSet is the card data it
+// was played with (the CARDS object of that version), or null if that version wasn't kept.
+export function loadReplay(db, match) {
+  const row = db.prepare('SELECT match, at, cards, engine, data FROM match_replays WHERE match = ?').get(match);
+  if (!row) return null;
+  const set = db.prepare('SELECT cards FROM card_sets WHERE id = ?').get(row.cards);
+  return { match: row.match, at: row.at, cards: row.cards, engine: row.engine, replay: JSON.parse(row.data), cardSet: set ? JSON.parse(set.cards) : null };
+}
+
 // runs) and delete copies older than `keepDays`. Returns the new file's path, or null if today's exists.
 export function backup(db, dir, { keepDays = 14, now = new Date(), force = false } = {}) {
   fs.mkdirSync(dir, { recursive: true });

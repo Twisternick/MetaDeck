@@ -15,6 +15,9 @@ import { createGame, applyAction, decisionPlayer } from '../src/engine/game.js';
 import { chooseAction } from '../src/engine/ai.js';
 import { starterDecks } from '../src/data/index.js';
 import { ownsDeck } from '../src/data/economy.js';
+import { loadReplay } from '../server/db.mjs';
+import { RULES } from '../server/replays.mjs';
+import { playReplay } from '../src/engine/replay.js';
 
 let server, base, accounts, lobby, file, dir;
 const ADMIN = 'test-admin-token';
@@ -155,6 +158,16 @@ test('vs-AI matches are paid only from the server replay', async () => {
   const cards = accounts.db.prepare('SELECT * FROM match_cards WHERE match = ?').all(row.id);
   assert.deepEqual(cards.map(c => [c.seat, c.deck, c.kind, c.score]), [[0, 'FPS', 'ai', won ? 1 : 0]], "only the player's side of a vs-AI match is logged");
   assert.ok(JSON.parse(cards[0].cards).offered.length >= 3);
+  // The replay keeps every move, the AI's too, and plays the match again exactly.
+  const saved = loadReplay(accounts.db, row.id);
+  assert.equal(saved.replay.kind, 'ai');
+  assert.equal(saved.cards, RULES.cards);
+  assert.deepEqual(Object.keys(saved.cardSet), Object.keys(JSON.parse(RULES.cardsJson)), 'the card data of the day is kept');
+  assert.ok(saved.replay.moves.length > moves.length, "the AI's moves are in the replay");
+  assert.deepEqual(saved.replay.moves.filter(m => m[0] === 0).map(m => m[1].type), moves.map(m => m.type));
+  const replayed = playReplay(saved.replay);
+  assert.equal(replayed.ok, true, replayed.reason);
+  assert.equal(replayed.game.winner, won ? 0 : 1);
 
   // A move list that stops early, or makes a move the replay can't, earns nothing.
   await new Promise(r => setTimeout(r, 2100)); // starts are rate limited per account
@@ -365,10 +378,25 @@ test('online: an account may only bring cards it owns, and the server pays the w
   ca.send({ t: 'queue', deck: deck('FPS') });
   await ca.next('queued');
   cb.send({ t: 'queue', deck: deck('Horror') });
-  await ca.next('start');
+  const start = await ca.next('start');
   await cb.next('start');
+  // Both keep their hands and the first player ends a turn, so the replay has moves to check.
+  for (const c of [ca, cb]) c.send({ t: 'action', action: { type: 'mulligan', uids: [] } });
+  await ca.next('update');
+  await ca.next('update');
+  (start.state.active === start.seat ? ca : cb).send({ t: 'action', action: { type: 'end' } });
+  await ca.next('update');
   cb.send({ t: 'leave' }); // B leaves: A wins by forfeit
   const paid = await ca.next('rewards');
+  const match = accounts.db.prepare("SELECT id, winner FROM matches WHERE kind = 'online' ORDER BY id DESC LIMIT 1").get();
+  const { replay } = loadReplay(accounts.db, match.id);
+  assert.equal(replay.ending, 'left');
+  assert.equal(replay.order.length, 2, 'the crypto shuffle\'s deck order is kept');
+  assert.deepEqual(replay.moves.map(m => m[1].type), ['mulligan', 'mulligan', 'end']);
+  assert.ok(replay.moves.every(m => Number.isInteger(m[2])), 'each move keeps the seed it was played under');
+  const again = playReplay(replay);
+  assert.equal(again.ok, true, again.reason);
+  assert.equal(again.game.winner, match.winner);
   assert.ok(paid.out.xp >= 150, 'online wins are worth 1.5× XP');
   assert.equal(paid.out.firstWin, true);
   assert.equal(accounts.me(token(a)).profile.stats.wins, 1);

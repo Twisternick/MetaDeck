@@ -23,7 +23,9 @@ import { chooseAction, difficultyFor } from '../src/engine/ai.js';
 import { getDeck, deckErrors } from '../src/data/index.js';
 import { START_HP } from '../src/engine/constants.js';
 import { missingCards } from '../src/data/economy.js';
-import { logMatch, logCards } from './db.mjs';
+import { logMatch, logCards, logReplay } from './db.mjs';
+import { RULES } from './replays.mjs';
+import { REPLAY_FORMAT } from '../src/engine/replay.js';
 import { cardLog } from '../src/engine/card-log.js';
 import { cleanAction } from './lobby.mjs';
 
@@ -76,18 +78,25 @@ export function createAiMatches({ accounts, now = () => new Date() }) {
         console.error(`ai-match: replay rejected for ${account.name} (${deal.myDeck} vs ${deal.oppDeck}): ${result.reason}`);
         return { ok: false, status: 400, reason: "That match doesn't add up, so it wasn't recorded." };
       }
-      const { game, cards } = result;
+      const { game, cards, steps } = result;
       const won = game.winner === 0;
       const damage = START_HP - Math.max(0, game.players[1].hp);
       const match = logMatch(db, {
         kind: 'ai', players: [account.key, null], decks: [deal.myDeck, deal.oppDeck],
-        styles: game.players.map(p => p.style), winner: game.winner,
+        styles: game.players.map(p => p.style), winner: game.winner, ending: game.ending ?? 'hero',
         turns: game.turn, seconds: Math.round((now().getTime() - deal.started) / 1000), at: now(),
       });
       // Only the player's side: the AI's cards say how the AI plays, not how people do.
       logCards(db, {
         match, seat: 0, kind: 'ai', deck: deal.myDeck, style: game.players[0].style, first: deal.firstPlayer === 0,
         score: game.winner === 0 ? 1 : game.winner === 'draw' ? 0.5 : 0, cards: cards[0], at: now(),
+      });
+      logReplay(db, {
+        match, rules: RULES, at: now(), replay: {
+          format: REPLAY_FORMAT, kind: 'ai', deckIds: [deal.myDeck, deal.oppDeck], decks: [deal.myCards, deal.oppCards],
+          firstPlayer: deal.firstPlayer, seed: deal.seed, mulligan: !!deal.mulligan, order: null, difficulty: deal.difficulty,
+          moves: steps, winner: game.winner, turns: game.turn, ending: game.ending ?? 'hero',
+        },
       });
       const out = accounts.recordResult(account, { deckId: deal.myDeck, won, damage, online: false });
       return out ? { ok: true, won, out } : { ok: false, status: 400, reason: 'Too many results too quickly.' };
@@ -96,7 +105,8 @@ export function createAiMatches({ accounts, now = () => new Date() }) {
 }
 
 // Play a dealt match again from the player's moves (seat 0) and the AI's own choices (seat 1).
-// Returns { ok: true, game, cards } once the game is over (cards: each side's card log), or { ok: false, reason }.
+// Returns { ok: true, game, cards, steps } once the game is over (cards: each side's card log; steps: every
+// action applied, as a replay's moves, engine/replay.js), or { ok: false, reason }.
 // A ticket dealt before the mulligan existed has no `mulligan` and replays without one.
 export function replay({ myDeck, myCards, oppDeck, oppCards, seed, firstPlayer, difficulty = 'normal', mulligan = false }, moves) {
   const game = createGame({
@@ -106,6 +116,7 @@ export function replay({ myDeck, myCards, oppDeck, oppCards, seed, firstPlayer, 
   const log = cardLog();
   log.watch(game);
   game.events.length = 0;
+  const steps = [];
   let next = 0;
   for (let step = 0; !game.over; step++) {
     if (step >= MAX_STEPS) return { ok: false, reason: 'too long' };
@@ -118,10 +129,13 @@ export function replay({ myDeck, myCards, oppDeck, oppCards, seed, firstPlayer, 
       action = chooseAction(game, { difficulty });
       if (!action) return { ok: false, reason: 'the AI had no move' };
     }
+    const actor = decisionPlayer(game);
+    const applied = structuredClone(action);
     const res = applyAction(game, action);
+    if (res.ok) steps.push([actor, applied, null]);
     log.watch(game);
     game.events.length = 0;
     if (!res.ok) return { ok: false, reason: `move ${next} was illegal: ${res.reason}` };
   }
-  return { ok: true, game, cards: log.result() };
+  return { ok: true, game, cards: log.result(), steps };
 }
