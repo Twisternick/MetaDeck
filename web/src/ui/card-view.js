@@ -13,6 +13,7 @@ import { getAttack, getHealth, getMaxHealth, hasKeyword, defOf, attackBonuses, b
 import { artSlot, deckEmblem, cardArtUrls, cardBackUrls, backSkinUrls } from './fx.js';
 import { kwChip, richText, kwIcon, kwKind, kwColor, kwName, glossaryList } from './keywords.js';
 import { rarityOf, RARITY } from '../data/economy.js';
+import { flavorOf } from '../data/lore.js';
 
 const NEUTRAL = { name: 'Token', icon: '◆', color: '#7d8590' };
 
@@ -316,5 +317,17 @@ export function renderPreview(state, def, instance, { premium = false } = {}) {
   }
   const gloss = glossaryFor(def, instance);
   if (gloss.length) parts.push(glossaryList(gloss));
+  const flavor = flavorLine(def);
+  if (flavor) parts.push(flavor);
   return parts;
+}
+
+// The card's line of story (data/lore.js), in italics, with the speaker on its own line for a quote.
+export function flavorLine(def, className = '') {
+  const f = flavorOf(def.cardId);
+  if (!f) return null;
+  const { deck } = deckStyle(def);
+  return h('figure', { class: `card-flavor ${className}`.trim(), style: { '--deck': deck.color } },
+    h('blockquote', null, f.by ? `“${f.text}”` : f.text),
+    f.by ? h('figcaption', null, `— ${f.by}`) : null);
 }

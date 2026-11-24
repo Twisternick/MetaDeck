@@ -6,6 +6,7 @@ import { TOKENS } from '../../src/data/tokens.js';
 import { rulesText } from '../../src/engine/text.js';
 import { REDO, REDO_REASONS, REDO_THEMES } from './redo.js';
 import { COSMETICS } from '../../src/data/economy.js';
+import { flavorOf } from '../../src/data/lore.js';
 import { KEYWORDS, TERMS, RULES } from '../../src/engine/constants.js';
 import { keywordIconKey, ruleIconKey, triggerIconKey, uiIconKey, TRIGGERS, UI_ICONS } from '../../src/ui/icon-keys.js';
 
@@ -348,7 +349,7 @@ Object.assign(SUBJECT_NOTE, {
   RPG_M03_PartyHealer: 'Draw a kindly grey-bearded dwarf herbalist bandaging a wounded companion\'s arm, a satchel of herbs at his side.',
   RPG_M09_QuestingKnight: 'Draw a knight in full plate armor on a barded warhorse, lance raised, riding toward a distant castle.',
   RPG_M19_NoviceCleric: 'Draw a young shaven-headed acolyte in plain grey robes carefully lighting a candle at a small roadside shrine.',
-  RPG_M20_ShadowThief: 'Draw a nimble bare-headed thief leaping between moonlit rooftops with a stolen jewel, a coil of rope over one shoulder.',
+  RPG_M20_ShadowThief: 'Draw a nimble bare-headed thief leaping between moonlit rooftops, a coil of rope over one shoulder.',
   RAC_M12_BurnoutSpecialist: 'Draw a muscle car seen side-on, rear tyres spinning on the start line inside a huge cloud of white tyre smoke.',
   RAC_M17_RivalRacer: 'Draw two drivers in rival liveries, helmets under their arms, squaring off beside their cars on the grid, seen at full length.',
   RAC_S06_SharpTurn: 'Draw an overhead view of a car cutting a tight hairpin bend, the curve of the track and red-and-white kerbs filling the frame.',
@@ -382,6 +383,83 @@ Object.assign(SUBJECT_NOTE, {
   CCG_M22_Netdecker: 'Draw a spindly robot built from cards copying a glowing deck list from a floating screen, cloned cards printing out of its chest. No hood.',
 });
 
+// The heroes of the story (data/lore.js), as they look in their portraits, so a card can show them.
+const LOOKS = {
+  aldren: 'a bearded knight with tousled brown hair and a scar on one cheek, in plate armour with a gold lion crest and a red cape',
+  mercer: 'a grizzled bearded soldier with a radio headset and an olive scarf, soaked by rain',
+  tenant: 'a gaunt grey ghoulish figure in rags and rusted chains, with glowing purple eyes',
+  kip: 'a spiky brown-haired kid with a long-tailed red headband, a red scarf, a blue vest and a bandage on one cheek',
+  rhea: 'a woman racer with a messy brown ponytail and sunglasses pushed up on her head, in a mud-flecked red-and-white chevron race suit',
+  rook: 'a young street fighter with spiky dark hair streaked white, a bandage on one cheek, an orange-and-black hooded jacket, a gold chain and fingerless gloves',
+  marcus: 'a curly-haired athlete in a green and white jersey with eye black under his eyes',
+  kestrel: 'a stern bearded marshal in grey plate armour with a red collar',
+  hollis: 'a bearded governor in a teal and gold coat with a fur collar',
+  vesper: 'a white-haired woman wearing a crown of playing cards and a high collar of red-and-white cards, red marks under one eye',
+};
+
+// For cards whose flavor line (data/lore.js) describes a moment worth drawing: that moment, as a scene. Cards
+// without one still get their flavor line as a hint. Keep each scene in step with the card's SUBJECT_NOTE.
+const STORY_SCENE = {
+  RPG_M20_ShadowThief: 'The stolen prize is a single glowing playing card with an ornate gold back, held up between two fingers as if just slipped from someone\'s sleeve.',
+  RPG_M14_LegendaryHero: `${LOOKS.aldren}, walking alone down an endless road at dusk, an unrolled quest scroll in his hand that is completely blank.`,
+  RPG_M12_GuardianGolem: 'A huge stone golem standing at a castle gate, so long unmoved that moss covers its shoulders, vines climb its legs and birds nest on its head.',
+  RPG_M07_Squire: `A young squire eagerly polishing a breastplate with a gold lion crest, glancing up hopefully at ${LOOKS.aldren}, who is looking off at the horizon.`,
+  RPG_M05_RangerTracker: 'A ranger kneeling at the grassy edge of a floating island, studying a trail of small boot prints that stops right at the cliff edge, open sky and clouds below.',
+  RPG_M21_Blacksmith: `A burly blacksmith hammering a sword with a lion on its hilt, while ${LOOKS.kip} peeks over the anvil with pleading eyes.`,
+  RPG_M25_HighPriestess: 'A high priestess holding up a staff of warm light at the top of a stone stairway that drops into pitch darkness, her light stopping exactly at the first step down.',
+  FPS_M06_CombatMedic: `A combat medic in the rain bandaging the arm of ${LOOKS.mercer}, who stares ahead without a word.`,
+  FPS_S10_RespawnTimer: `${LOOKS.mercer}, standing still in a grey empty void between lives, faintly translucent, and far behind him in the dark a pair of glowing purple eyes watching.`,
+  FPS_M30_GunshipPilot: 'A gunship flying above a sea of dark storm clouds into clear golden sky, the pilot visible in the cockpit, the rain-soaked battlefield hidden below the clouds.',
+  FPS_M13_DemolitionExpert: 'A demolition expert crouched by a detonator in front of a fantasy castle gate wreathed in blast smoke; in the smoke a huge stone golem stands completely unharmed.',
+  FPS_M29_GhostSniper: 'Her face is hidden completely in shadow. Her body is half-faded: translucent at the edges and dissolving into grey mist, rain falling straight through her, while the rifle stays solid and sharp.',
+  HOR_M12_NightmareManifest: `A nightmare creature built from jagged pixel-like blocks and shadow crawling out of a child's bedroom, a long-tailed red headband snagged on one of its claws.`,
+  HOR_M18_FogLurker: 'Thick fog pouring over the walls of a lamplit city of teal roofs and gold domes, a tall thin lurker with long arms half-visible inside the fog bank.',
+  HOR_M04_InfectedHost: 'A shambling infected townsperson still wearing a neat teal and gold lanyard badge from the city they came from, the badge blank.',
+  HOR_M21_SeanceMedium: 'A medium at a round seance table lit by candles and glowing gems, ghostly translucent playing cards rising from the tablecloth around her.',
+  HOR_S09_GraveCall: 'Hundreds of faded, ghostly playing cards rising out of an open grave like smoke, swirling up toward a pale moon.',
+  HOR_M01_PanickedCivilian: 'A panicked civilian running down a narrow basement stairway into darkness, looking back over their shoulder at a grey fog spilling in behind them.',
+  HOR_M16_BoneCollector: 'A hunched skeletal collector in a dim basement, sorting piles of old greyed, curling trading cards into rows of small bone boxes. The cards have no readable text.',
+  HOR_S15_FinalGirl: 'A young woman with a flashlight bursting out of a basement door into dawn light, dark grasping hands falling back into the shadows behind her.',
+  PLA_S08_InvincibilityStar: 'One big glowing invincibility star in the centre, with an arc of three smaller gold stars above it and one dim, empty star-shaped gap at the end of the arc where a fourth star is missing.',
+  PLA_M12_WarpPipeHopper: 'A hopper perched on a cluster of bright warp pipes on a floating island, glancing warily at one old rusted pipe that leaks purple fog.',
+  PLA_M23_SkyKingdomKnight: 'A small brave knight on the battlements of a castle at the top of the floating islands, holding a round shield painted with a gold lion.',
+  PLA_S05_SecretArea: 'A waterfall pouring off a floating island, parted just enough to reveal a mysterious glowing door hidden behind it.',
+  PLA_S10_BossKey: `${LOOKS.kip}, holding up a big ornate golden key and grinning, standing before a row of different doors on floating islands.`,
+  PLA_M24_TimeTrialAce: 'A speedy runner sprinting up a staircase of floating islands, neck and neck with a red-and-white race car jumping between the same islands.',
+  PLA_M15_FinalBoss: 'A huge boss slumped on a throne at the very top of the highest floating island, chin on fist and tapping its claws impatiently, cobwebs on the throne.',
+  RAC_S12_PhotoFinish: `A dead-heat at the finish line: a red-and-white race car and ${LOOKS.rook}, sprinting on foot, cross the line side by side at the same instant, a camera flash freezing the moment. Neither one is clearly ahead.`,
+  RAC_M07_ShortcutSaboteur: 'A rally car launching off a ramp across a gap between grassy floating islands, a secret shortcut far above the race track below.',
+  RAC_M21_SponsorRep: 'A slick sponsor rep in a teal and gold suit patting the hood of a race car painted in the same teal and gold, coins spilling from a fuel can.',
+  RAC_M18_HoverChampion: 'A sleek hover racer skimming over a rainy night battlefield, outracing a military gunship that chases behind.',
+  RAC_M10_GrandPrixLegend: `A grey-haired racing legend holding an old trophy, while ${LOOKS.rhea} stands beside him eyeing the trophy with a determined smile.`,
+  FIG_M17_GrandMaster: `An old grand master with a long white beard, arms crossed and unimpressed, as ${LOOKS.rook} bows to him in a dojo.`,
+  FIG_M24_HiddenBoss: 'He steps out of the shadows at the edge of a tournament ring under spotlights, eyes glowing, as the crowd gasps.',
+  FIG_S16_UltimateCombo: `${LOOKS.rook} landing a blazing final blow on ${LOOKS.aldren}, who is knocked back with a faint smile.`,
+  FIG_S04_TrainingMode: `${LOOKS.rook}, alone in an empty indoor dojo at night lit by one lamp, no crowd: not punching, but leaning in and pointing at a battered wooden training dummy while shouting trash talk at it.`,
+  SPO_M16_TeamMascot: 'Keep the fluffy green dragon mascot cheering on the sideline, but inside the costume\'s open mouth there is only darkness and two faint glowing purple eyes. Funny first, eerie second.',
+  SPO_M15_HallOfFamer: `A grey-haired former champion handing a gleaming gold trophy cup to ${LOOKS.marcus} under stadium lights and confetti.`,
+  SPO_M10_VeteranCoach: `A gruff veteran coach yelling through cupped hands from the sideline at ${LOOKS.marcus}, who grins back from the field.`,
+  SPO_M18_HatTrickHero: 'A player celebrating with arms wide as hundreds of hats rain down onto the pitch, a thin official in teal at the edge of the field noting it in a ledger.',
+  STR_M20_Spymaster: 'A spymaster in a long coat and wide-brimmed hat, half in shadow, holding a single playing card face-down against their chest, its ornate gold back catching the light. A small map table with little flags behind them.',
+  STR_M21_Watchtower: 'A lookout atop a stone watchtower peering through a spyglass at a distant searchlight tower glowing through rain on the far horizon.',
+  STR_M25_FieldMarshal: `A field marshal leaning over a war map table, pointing firmly at the map and arguing with ${LOOKS.kestrel}.`,
+  STR_M08_DiplomacyEnvoy: 'An envoy carrying a sealed treaty scroll along a road of closed city gates; only the last gate, teal and gold, stands open.',
+  STR_S14_FortressWalls: 'Massive fortress walls standing firm on a ridge, while a low purple-grey fog creeps along their base and seeps into the cracks.',
+  CTY_M24_RealEstateMogul: 'A smug mogul in a teal and gold coat with a big ring of keys, standing on a city rooftop and gesturing at a cluster of tiny grassy floating islands in the sky, each with a small teal flag planted on it. No signs or writing.',
+  CTY_M01_TownArchitect: 'An architect at a café table sketching a street plan on a paper napkin, the finished city of teal roofs and gold domes rising behind them.',
+  CTY_M04_HousingPlanner: 'A kind housing planner handing house keys to a line of newcomers from different worlds: a knight, a rain-soaked soldier, a racer and a blocky pixel-art kid with spiky brown hair and a long-tailed red headband (no cap or hat).',
+  CTY_M16_StreetVendor: 'A cheerful street vendor\'s cart piled with red potion bottles, glowing spotted mushrooms and stacked military ration tins.',
+  CTY_S15_CityCurfew: 'Huge city gates swinging shut at dusk as a wall of grey fog rolls toward them, guards hurrying the last citizens inside.',
+  CTY_S10_LandmarkConstruction: `A giant monument shaped like a single playing card being unveiled in a city square, ${LOOKS.vesper} cutting the ribbon with golden scissors.`,
+  CTY_M25_Skyscraper: `A tall skyscraper piercing the clouds, with ${LOOKS.kip} hopping off its very top onto a floating island.`,
+  CCG_M13_BannedCard: 'A defiant card creature climbing back up out of a dark basement stairwell glowing purple, a cracked chain still hanging from one wrist.',
+  CCG_M23_GameStoreOwner: `In the back of the shop, ${LOOKS.vesper} sits at a game table playing cards with customers.`,
+  CCG_M16_CardShark: `A sly shark in a vest dealing cards with a grin, across the table ${LOOKS.rook} glaring at his hand, his pile of coins gone.`,
+  CCG_M11_ReprintBeast: 'The press stands in a dim basement; the beast claws its way out and up the stairs, angry, a purple glow behind it.',
+  CCG_M15_TournamentWinner: `A champion made of cards hoisting a gleaming gold trophy cup, while ${LOOKS.marcus} reaches up to take it back.`,
+  CCG_S12_BanHammer: 'A giant glowing hammer smashing a single card straight down through a wooden table floor into a dark basement below.',
+};
+
 const scale = cost =>
   cost <= 1 ? 'a small, scrappy' : cost <= 3 ? 'a capable' : cost <= 5 ? 'a powerful' : 'a colossal, legendary';
 
@@ -389,7 +467,12 @@ const words = s => s.replace(/([a-z])([A-Z])/g, '$1 $2');
 
 function cardSubject(card, deck) {
   const world = deck ? `a world inspired by ${words(deck.name)} video games` : 'the same world as its summoner';
-  const note = SUBJECT_NOTE[card.cardId] ? ` ${SUBJECT_NOTE[card.cardId]}` : '';
+  // The card's story (data/lore.js): its scene when it has one, else its flavor line as a hint.
+  const flavor = flavorOf(card.cardId);
+  const story = STORY_SCENE[card.cardId]
+    ? ` Show this moment from the card's story: ${STORY_SCENE[card.cardId]}`
+    : flavor ? ` The card's story, to hint at through a prop, a background detail or the mood (never as written text): "${flavor.text}"` : '';
+  const note = (SUBJECT_NOTE[card.cardId] ? ` ${SUBJECT_NOTE[card.cardId]}` : '') + story;
   if (card.type === 'Spell') {
     return `Subject: the action or item "${card.displayName}", shown as one dramatic moment in ${world}.${note}`;
   }

@@ -24,6 +24,8 @@ import { founderPitch } from './founder.js';
 import { feedbackDialog, installFeedbackLink } from './feedback.js';
 import { accountScreen } from './account.js';
 import { collection } from './collection.js';
+import { storyPage } from './lore.js';
+import { HEROES } from '../data/lore.js';
 import { shop } from './shop.js';
 import { season } from './season.js';
 import { rewardsPanel, toast } from './packs.js';
@@ -321,6 +323,7 @@ function menu() {
         h('button', { class: 'btn ghost', onclick: () => collection(root, { onBack: menu, nav, tab: 'cards', deckId: prefs.myDeck }) }, 'Collection'),
         h('button', { class: 'btn ghost', onclick: nav.shop }, 'Shop'),
         h('button', { class: 'btn ghost', onclick: () => gallery(prefs.myDeck) }, 'Card gallery'),
+        h('button', { class: 'btn ghost', onclick: () => story(prefs.myDeck) }, 'The story'),
         h('button', { class: 'btn ghost', onclick: () => players() }, signedIn()?.rank ? `Profile · ${signedIn().rank.label}` : 'Profile & friends'),
         h('button', { class: 'btn ghost', onclick: rules }, 'How to play'),
         h('button', { class: 'btn ghost', onclick: () => balanceLab(root, { onBack: menu }) }, 'Balance lab'),
@@ -358,6 +361,7 @@ function siteFoot() {
         link('Play the tutorial', tutorial),
         link('How to play', rules),
         link('Card gallery', () => gallery(prefs.myDeck)),
+        link('The story', () => story(prefs.myDeck)),
         link('Balance lab', () => balanceLab(root, { onBack: menu })))),
       h('nav', { 'aria-label': 'Guides' }, h('h3', null, 'Guides'), h('ul', null,
         guide('Deck guides', 'decks'),
@@ -436,6 +440,8 @@ function gallery(deckId, newOnly = false) {
       h('div', null,
         h('h2', null, deckEmblem(deck), ' ', deck.name),
         h('p', null, deck.tagline),
+        h('p', { class: 'gallery-hero' }, 'Champion: ', h('b', null, `${HEROES[deck.id].name}, ${HEROES[deck.id].title}`), ' · ',
+          h('button', { class: 'link-btn', onclick: () => story(deck.id) }, 'Read their story')),
         h('p', { class: 'muted' }, `${deck.cards.length} cards · ${monsters} monsters · ${deck.cards.length - monsters} spells · ${newCount} new`),
         h('label', { class: 'toggle' },
           h('input', { type: 'checkbox', checked: newOnly || null, onchange: e => gallery(deckId, e.target.checked) }),
@@ -455,6 +461,11 @@ function gallery(deckId, newOnly = false) {
         onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCard(c); } } },
     }))),
   ));
+}
+
+// The world and its heroes (ui/lore.js), opened on one deck's hero.
+function story(deckId) {
+  storyPage(root, { onBack: menu, heroId: deckId });
 }
 
 // Gallery zoom: the card, large, with a glossary of everything it mentions. Click or Esc closes.

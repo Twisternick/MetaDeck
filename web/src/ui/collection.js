@@ -2,7 +2,7 @@
 // unopened packs and your cosmetics (card backs, arenas, premium art).
 
 import { h, storage, rectOf } from './dom.js';
-import { renderCard, renderCardBack, glossaryFor, arenaFx } from './card-view.js';
+import { renderCard, renderCardBack, glossaryFor, arenaFx, flavorLine } from './card-view.js';
 import { removeFx, sparkle, motionOK, deckEmblem, currency, uiIcon } from './fx.js';
 import { glossaryList } from './keywords.js';
 import { profile, act, walletBar } from './profile.js';
@@ -108,6 +108,7 @@ export function collection(root, { onBack, nav, tab = null, deckId = null }) {
         h('div', { class: 'craft-side' },
           h('div', { class: 'craft-rarity', style: { '--glow': rarityColor(rarity) } }, RARITY[rarity].name, CORE_COPIES[def.cardId] ? ' · Core set' : ''),
           h('h2', null, def.displayName),
+          flavorLine(def),
           h('p', { class: 'muted' }, `You own ${kinds.length ? kinds.join(', ').replace(/, ([^,]*)$/, ' and $1') : 0} ${c.n + c.p + c.h === 1 ? 'copy' : 'copies'} (max ${MAX_COPIES} in a deck).`),
           h('p', { class: 'craft-dust' }, currency('dust'), ' ', h('b', null, p.dust.toLocaleString()), ' Dust'),
           h('div', { class: 'craft-actions' },

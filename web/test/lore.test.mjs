@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DECKS, CARDS } from '../src/data/index.js';
+import { HEROES, FLAVOR, flavorOf } from '../src/data/lore.js';
+
+test('every card and token has a flavor line, and every line belongs to a card', () => {
+  for (const id of Object.keys(CARDS)) assert.ok(FLAVOR[id], `${id} has no flavor`);
+  for (const id of Object.keys(FLAVOR)) assert.ok(CARDS[id], `flavor for unknown card ${id}`);
+});
+
+test('every deck has a hero whose ties point at other decks', () => {
+  const ids = new Set(DECKS.map(d => d.id));
+  for (const deck of DECKS) {
+    const hero = HEROES[deck.id];
+    assert.ok(hero?.name && hero.bio.length && hero.quote, `${deck.id} has no hero`);
+    for (const t of hero.ties) assert.ok(ids.has(t.deck) && t.deck !== deck.id, `${deck.id} ties to ${t.deck}`);
+  }
+});
+
+test('flavorOf splits a quote from its speaker', () => {
+  assert.deepEqual(flavorOf('RPG_M24_PartyLeader'), { text: 'Everyone in. No one left behind.', by: 'Sir Aldren Vale' });
+  assert.equal(flavorOf('RPG_M19_NoviceCleric').by, null);
+  assert.equal(flavorOf('nope'), null);
+});
