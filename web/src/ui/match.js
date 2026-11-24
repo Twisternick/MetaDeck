@@ -1407,8 +1407,10 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     const title = draw ? 'Draw' : spectate ? `${state.players[state.winner].name} wins` : won ? 'Victory!' : 'Defeat';
     const cls = draw ? 'draw' : (won || spectate) ? 'won' : '';
     const forfeitLine = state.log.length && /forfeits\.$/.test(state.log[state.log.length - 1].text) ? state.log[state.log.length - 1].text : null;
+    // The body scrolls, not the dialog, so the dialog's spinning rays (.dialog::before, far bigger than
+    // the dialog) stay clipped instead of counting as content to scroll to.
     return h('div', { class: 'overlay' },
-      h('div', { class: `dialog match-result ${cls}`, role: 'dialog', 'aria-modal': 'true' },
+      h('div', { class: `dialog match-result ${cls}`, role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'match-result-body' },
         h('h2', null, title),
         h('p', { class: 'muted' }, online
           ? `${state.players[HUMAN].name} (${me.name}) vs ${state.players[OPP].name} (${them.name}) · ${state.turn} turns`
@@ -1418,7 +1420,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         h('div', { class: 'dialog-actions' },
           online ? renderOnlineRematch() : h('button', { class: 'btn primary', onclick: () => { teardown(); onRematch(); } }, 'Rematch'),
           h('button', { class: 'btn ghost', onclick: exit }, online ? 'Back to lobby' : 'Main menu')),
-        online ? h('button', { class: 'linkish report-link', onclick: () => reportDialog(state.players[OPP].name) }, `Report ${state.players[OPP].name}`) : null));
+        online ? h('button', { class: 'linkish report-link', onclick: () => reportDialog(state.players[OPP].name) }, `Report ${state.players[OPP].name}`) : null)));
   }
 
   // Online rematch: both players have to ask; the server then starts a new match in the same room.
