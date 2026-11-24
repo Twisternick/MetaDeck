@@ -119,12 +119,62 @@ async function place(sharp, src, s, { region, focus = 'centre', out = IMG } = {}
   else img = s.fit
     ? img.resize(s.w, s.h, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     : img.resize(s.w, s.h, { fit: 'cover', position });
+  if (CARD_FRAME.test(s.key)) img = await alignSockets(sharp, img, s);
   const rel = `assets/img/${s.key}.webp`;
   if (!SAVE_PATH.test(rel)) fail(`refusing to write ${rel}`);
   const file = path.join(out, `${s.key}.webp`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const info = await img.webp({ quality: QUALITY, alphaQuality: 100 }).toFile(file);
   return { file, kb: Math.round(info.size / 1024) };
+}
+
+// A card frame's three socket holes must sit exactly under the cost, attack and health gems, which
+// styles.css draws at fixed spots (.card > .card-cost, .card > .card-stats .stat). image_gen often
+// draws a frame a little smaller or lower than the one it was given, so the holes are found and the frame
+// is scaled and moved, separately across and down, until they line up. Positions are % of the card.
+const CARD_FRAME = /^ui\/frame-(\w+-)?(common|rare|epic|legendary)$/;
+const SOCKETS = { cost: [15.6, 12.1], atk: [14.4, 89.4], hp: [85, 89.4] };
+
+async function alignSockets(sharp, img, s) {
+  const { data, info } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: W, height: H } = info;
+  const clear = (x, y) => x >= 0 && y >= 0 && x < W && y < H && data[(y * W + x) * 4 + 3] <= 60;
+  // The centre of the see-through hole nearest the expected spot, or null when there's none there.
+  const hole = ([px, py]) => {
+    const ex = Math.round(px * W / 100), ey = Math.round(py * H / 100), r = Math.round(W * 0.05);
+    let start = null;
+    for (let d = 0; d <= r && !start; d += 2) {
+      for (let dy = -d; dy <= d && !start; dy += 2) for (let dx = -d; dx <= d && !start; dx += 2) if (clear(ex + dx, ey + dy)) start = [ex + dx, ey + dy];
+    }
+    if (!start) return null;
+    const seen = new Uint8Array(W * H), stack = [start];
+    let n = 0, sx = 0, sy = 0;
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (!clear(x, y) || seen[y * W + x]) continue;
+      seen[y * W + x] = 1; n++; sx += x; sy += y;
+      if (n > W * H * 0.03) return null; // leaked into the background: not a socket
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    return [sx / n * 100 / W, sy / n * 100 / H];
+  };
+  const found = Object.fromEntries(Object.entries(SOCKETS).map(([k, at]) => [k, hole(at)]));
+  if (Object.values(found).some(f => !f)) { console.warn(`  ${s.key}: couldn't find all three sockets; left as drawn, check it lines up`); return img; }
+  // Across from the attack and health holes, down from the cost and attack holes.
+  const kx = (SOCKETS.hp[0] - SOCKETS.atk[0]) / (found.hp[0] - found.atk[0]);
+  const ky = (SOCKETS.atk[1] - SOCKETS.cost[1]) / (found.atk[1] - found.cost[1]);
+  if (Math.abs(kx - 1) > 0.25 || Math.abs(ky - 1) > 0.25) { console.warn(`  ${s.key}: sockets are too far off to move; left as drawn, redraw it`); return img; }
+  const left = Math.round((SOCKETS.atk[0] - kx * found.atk[0]) * W / 100);
+  const top = Math.round((SOCKETS.cost[1] - ky * found.cost[1]) * H / 100);
+  const rw = Math.round(W * kx), rh = Math.round(H * ky);
+  const scaled = sharp(data, { raw: info }).resize(rw, rh, { fit: 'fill' });
+  // Only the part that still lands on the card is kept.
+  const cut = { left: Math.max(0, -left), top: Math.max(0, -top) };
+  cut.width = Math.min(rw, W - left) - cut.left; cut.height = Math.min(rh, H - top) - cut.top;
+  const part = await scaled.extract(cut).png().toBuffer();
+  const canvas = sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: part, left: Math.max(0, left), top: Math.max(0, top) }]);
+  return sharp(await canvas.png().toBuffer());
 }
 
 // The four panels of a batch image, trimmed a little to drop the dividing lines.
