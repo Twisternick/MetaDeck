@@ -10,6 +10,8 @@ import { encodeDeck } from '../src/data/deck-code.js';
 import { rarityOf, RARITY, starterUnlockLevel } from '../src/data/economy.js';
 import { rulesText } from '../src/engine/text.js';
 import { MIN_GAMES } from './live-meta.mjs';
+import { cardStatsTable } from '../src/ui/card-stats-table.js';
+import { MIN_SAMPLE } from '../src/engine/card-guide.js';
 import { KEYWORDS, TERMS, RULES, START_HP, BOARD_SLOTS, MAX_HAND, MAX_BANDWIDTH, OPENING_HAND } from '../src/engine/constants.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -71,7 +73,8 @@ function parseReport(markdown) {
   };
 }
 
-export function createPages({ publicUrl = '', reportFile }) {
+// cardStats (server/card-stats.mjs) adds the mulligan guide and card stats to each deck page.
+export function createPages({ publicUrl = '', reportFile, cardStats = null }) {
   const abs = p => `${publicUrl}${p}`;
   let report = { mtime: -1, data: null };
   const meta = () => {
@@ -211,6 +214,19 @@ ${g ? `<p>${t(g.plan)}</p>
   }
 
   // Where the genre, or each of its lists, stands in the meta.
+  // The mulligan guide and card stats: real players' (filled in by src/ui/deck-page.js from /api/card-stats) and
+  // the Balance lab's, when it has saved a card guide.
+  function cardStatsSection(deck) {
+    const lab = cardStats?.lab(deck.id);
+    return `<section class="card-stats" id="card-stats" style="--deck:${esc(deck.color)}"><h2>Mulligan guide and card stats</h2>
+<p>Which ${esc(deck.name)} cards to keep in your opening hand, and how each card’s games go once it’s drawn and played. <b>Keep</b> or <b>Swap</b> means games where the card was kept win clearly more, or less, than games where it was swapped away; <b>Either</b> means the difference is too small to call. A win rate is green or red when it is 3% or more above or below the deck’s own.</p>
+<div class="card-stats-players" data-deck="${esc(deck.id)}"><noscript><p class="muted">Players’ card stats need JavaScript.</p></noscript></div>
+<h3>From the Balance lab</h3>
+${lab ? `<p class="muted">${lab.games.toLocaleString('en-US')} AI-vs-AI games (${lab.gamesPer.toLocaleString('en-US')} per matchup, ${esc(lab.generated.slice(0, 10))}) in which every opening card was kept or swapped at random, so keeping a card and swapping it are compared fairly. The deck won ${(lab.rate * 100).toFixed(1)}% of them. A card needs ${MIN_SAMPLE} games each way for advice.</p>
+${cardStatsTable(lab)}` : '<p class="muted">The lab hasn’t published a card guide yet.</p>'}
+</section>`;
+  }
+
   function metaSection(deck) {
     const data = meta();
     if (!data) return '';
@@ -250,6 +266,7 @@ ${genreSection(deck)}
 ${starters.map((s, i) => listSection(deck, s, i)).join('\n')}
 </section>
 ${metaSection(deck)}
+${cardStatsSection(deck)}
 <section><h2>Keywords</h2>
 <dl class="glossary">${kws.map(k => `<dt>${esc(KEYWORDS[k].name)}</dt><dd>${esc(KEYWORDS[k].text)}</dd>`).join('')}</dl></section>
 <section><h2>All ${esc(deck.name)} cards</h2>
@@ -374,9 +391,12 @@ ${data.styles.length ? `<div><h2>By play style</h2>
   }
 
   // The page for a URL path, as { html, etag }, or null when there's no such page.
+  let lastGuideStamp = 0;
   function render(urlPath) {
     const p = urlPath.replace(/\/+$/, '') || '/';
     const data = meta();
+    const guideStamp = cardStats?.stamp() ?? 0; // a newly saved lab card guide changes the deck pages
+    if (guideStamp !== lastGuideStamp) { cache.clear(); lastGuideStamp = guideStamp; }
     if (cache.has(p)) return cache.get(p);
     let html = null;
     if (p === '/decks') html = decksPage();

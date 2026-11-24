@@ -24,6 +24,7 @@ import { sfx, music, playEvents } from './audio.js';
 import { settingsButton } from './settings.js';
 import { reportDialog } from './report.js';
 import { founderBadge } from './founder.js';
+import { trackerOn, mulliganAdvice, trackerDrawer, ageLabel } from './tracker.js';
 
 // The preset emotes for online matches (the server only relays these ids: server/lobby.mjs EMOTES).
 const EMOTES = { hello: '👋 Hello!', wellplayed: '👏 Well played', thanks: '🙏 Thanks', oops: '😅 Oops', wow: '😮 Wow!', gg: '🤝 Good game' };
@@ -86,6 +87,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     history: [],           // last played cards, newest first
     logOpen: false,
     kwOpen: false,         // keyword reference drawer
+    trackerOpen: false,    // deck tracker drawer (src/ui/tracker.js)
+    oppPlayed: [],         // the opponent's cards played this match: [{ id, turn }]
+    advice: null,          // mulligan advice per card id, once it has loaded
     lastTurnKey: null,
     celebrated: false,
     rewards: undefined,    // what onResult returned, once the match is over
@@ -143,7 +147,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
 
   function onKey(e) {
     if (e.key === 'Escape') {
-      if ((ui.logOpen || ui.kwOpen) && ui.mode === 'idle') { ui.logOpen = false; ui.kwOpen = false; render(); } else cancel();
+      if ((ui.logOpen || ui.kwOpen || ui.trackerOpen) && ui.mode === 'idle') { ui.logOpen = ui.kwOpen = ui.trackerOpen = false; render(); } else cancel();
     }
   }
   function onResize() {
@@ -231,6 +235,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     if (events.some(e => e.type === 'keyword' || e.type === 'damage')) ui.quietUntil = Date.now() + 1400;
     for (const e of events) {
       if (e.type === 'mulligan' && e.pid === OPP) ui.mull.oppCount = e.count;
+      if (e.type === 'play' && e.pid === OPP) ui.oppPlayed.push({ id: e.id, turn: state.turn });
       if (e.type === 'play' && CARDS[e.id]) {
         ui.history.unshift({ def: CARDS[e.id], pid: e.pid, key: `${state.turn}-${e.uid}` });
         ui.history.length = Math.min(ui.history.length, 7);
@@ -1032,6 +1037,10 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         renderDock(responding),
         ui.logOpen ? renderLogDrawer() : null,
         ui.kwOpen ? renderKeywordDrawer() : null,
+        ui.trackerOpen ? trackerDrawer({
+          state, me: HUMAN, opp: OPP, oppPlayed: ui.oppPlayed, oppSwaps: ui.mull.oppCount,
+          inspect: (def, el) => showInspect(def, null, el), hideInspect,
+        }) : null,
       ),
       state.over ? renderGameOver() : null,
       !state.over && ui.boostAsk ? renderBoostAsk() : null,
@@ -1100,8 +1109,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       online && !state.over
         ? h('button', { class: `btn small ${ui.armedLeave ? 'danger' : 'ghost'}`, onclick: armLeave }, ui.armedLeave ? 'Forfeit & leave?' : '← Leave')
         : h('button', { class: 'btn ghost small', onclick: exit }, online ? '← Lobby' : '← Menu'),
-      h('button', { class: `btn ghost small${ui.logOpen ? ' active' : ''}`, onclick: () => { ui.logOpen = !ui.logOpen; ui.kwOpen = false; render(); }, 'aria-pressed': ui.logOpen ? 'true' : 'false' }, 'Log'),
-      h('button', { class: `btn ghost small${ui.kwOpen ? ' active' : ''}`, onclick: () => { ui.kwOpen = !ui.kwOpen; ui.logOpen = false; render(); }, 'aria-pressed': ui.kwOpen ? 'true' : 'false' }, '? Keywords'),
+      h('button', { class: `btn ghost small${ui.logOpen ? ' active' : ''}`, onclick: () => { ui.logOpen = !ui.logOpen; ui.kwOpen = ui.trackerOpen = false; render(); }, 'aria-pressed': ui.logOpen ? 'true' : 'false' }, 'Log'),
+      h('button', { class: `btn ghost small${ui.kwOpen ? ' active' : ''}`, onclick: () => { ui.kwOpen = !ui.kwOpen; ui.logOpen = ui.trackerOpen = false; render(); }, 'aria-pressed': ui.kwOpen ? 'true' : 'false' }, '? Keywords'),
+      spectate ? null : h('button', { class: `btn ghost small hud-tracker${ui.trackerOpen ? ' active' : ''}`, onclick: toggleTracker, 'aria-pressed': ui.trackerOpen ? 'true' : 'false' }, 'Tracker'),
       h('span', { class: 'turn-pill' }, 'Turn', h('b', null, state.turn)),
       online ? h('span', { class: 'emote-wrap' },
         h('button', { class: `btn ghost small${ui.emoteOpen ? ' active' : ''}`, 'aria-label': 'Emotes', 'aria-expanded': String(ui.emoteOpen), onclick: () => { ui.emoteOpen = !ui.emoteOpen; render(); } }, '😀'),
@@ -1113,6 +1123,13 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         class: `turn-pill clock-pill${ui.clock.mulligan || decisionPlayer(state) === HUMAN ? ' mine' : ''}`,
         title: ui.clock.mulligan ? 'Time left to choose your opening hand' : ui.clock.response ? 'Time left to respond' : 'Time left this turn',
       }, ui.clock.mulligan ? 'Mulligan' : ui.clock.response ? 'Respond' : decisionPlayer(state) === HUMAN ? 'Your clock' : 'Their clock', h('b', null, '')) : null);
+  }
+
+  // The deck tracker opens from the HUD, or from your own deck pile (the only way in on a phone).
+  function toggleTracker() {
+    ui.trackerOpen = !ui.trackerOpen;
+    ui.logOpen = ui.kwOpen = false;
+    render();
   }
 
   // Leaving a running online match forfeits it, so the first click only asks.
@@ -1224,8 +1241,13 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     const deck = getDeck(p.deckId);
     const topGrave = p.grave.length ? defOf(p.grave[p.grave.length - 1]) : null;
     const stack = Math.max(1, Math.min(4, Math.ceil(p.deck.length / 8)));
+    const tracks = pid === HUMAN && !spectate;
     return h('div', { class: `piles ${pid === HUMAN ? 'mine' : 'theirs'}` },
-      h('div', { class: `pile deck${p.deck.length ? '' : ' empty'}`, title: `${p.deck.length} cards in deck` },
+      h(tracks ? 'button' : 'div', {
+        class: `pile deck${p.deck.length ? '' : ' empty'}${tracks ? ' opens-tracker' : ''}`,
+        title: tracks ? `${p.deck.length} cards in deck · open the deck tracker` : `${p.deck.length} cards in deck`,
+        ...(tracks ? { type: 'button', onclick: toggleTracker, 'aria-pressed': ui.trackerOpen ? 'true' : 'false', 'aria-label': `Deck tracker: ${p.deck.length} cards left in your deck` } : {}),
+      },
         h('span', { class: 'pile-label' }, 'Deck'),
         Array.from({ length: stack }, () => pid === HUMAN && cos.back !== 'back:classic'
           ? h('div', { class: 'pile-card skinned', 'data-back': cos.back.split(':')[1] }, backSkin(cos.back.split(':')[1]))
@@ -1244,8 +1266,14 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     const p = state.players[pid];
     const revealed = spectate || pid === HUMAN || p.revealedTurn === state.turn;
     if (!revealed) {
+      const ages = trackerOn();
       return h('div', { class: 'hand theirs', 'aria-label': `${p.hand.length} cards in hand` },
-        p.hand.map(() => renderCardBack('small')));
+        p.hand.map(c => {
+          const back = renderCardBack('small');
+          const age = ages ? ageLabel(c) : null;
+          if (age) back.append(h('span', { class: `card-age age-${c.via}`, title: age.title, 'aria-label': age.title }, age.text));
+          return back;
+        }));
     }
     const responding = !!state.pending && state.pending.responder === pid;
     const mine = pid === HUMAN;
@@ -1427,7 +1455,8 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       h('div', { class: 'mull-head' },
         h('p', { class: `mull-order${first ? ' first' : ''}` }, first ? 'You go first' : 'You go second · one card more'),
         h('h2', { id: 'mull-title' }, 'Starting hand'),
-        h('p', { class: 'mull-hint' }, "Choose any cards to swap for new ones. You get one swap, and the cards you swap away can't come straight back.")),
+        h('p', { class: 'mull-hint' }, "Choose any cards to swap for new ones. You get one swap, and the cards you swap away can't come straight back."),
+        m.hint = h('p', { class: 'mull-advice-note', hidden: !(ui.advice && Object.keys(ui.advice).length) }, 'Keep and Swap come from how often games are won with the card kept or swapped.')),
       m.row,
       h('div', { class: 'mull-foot' }, m.button, m.clock),
       m.status);
@@ -1443,7 +1472,24 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       onmouseleave: hideInspect,
     },
       renderCard(def, { cost: effectiveCost(state, card), ownerDeckId: state.players[HUMAN].deckId, premium: isPremium(def, HUMAN), classes: frameClass(HUMAN), attrs: { 'data-tilt': '10' } }),
-      h('span', { class: 'mull-mark', 'aria-hidden': 'true' }, 'Swap'));
+      h('span', { class: 'mull-mark', 'aria-hidden': 'true' }, 'Swap'),
+      adviceBadge(card.id));
+  }
+
+  // Keep / Swap / Either from card stats, under the card (tracker.js mulliganAdvice).
+  function adviceBadge(id) {
+    const a = ui.advice?.[id];
+    return a ? h('span', { class: `mull-advice advice-${a.kind}`, title: a.why }, a.label) : null;
+  }
+  // The advice arrived after the picker was built: add it to the cards already showing.
+  function paintAdvice() {
+    for (const slot of ui.mull.row?.children ?? []) {
+      if (slot.querySelector('.mull-advice')) continue;
+      const card = state.players[HUMAN].hand.find(c => c.uid === Number(slot.dataset.uid));
+      const badge = card && adviceBadge(card.id);
+      if (badge) slot.append(badge);
+    }
+    if (ui.mull.hint && ui.advice && Object.keys(ui.advice).length) ui.mull.hint.hidden = false;
   }
 
   // Classes and labels only: a slot is rebuilt only when its card is swapped for another.
@@ -1516,7 +1562,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
     const m = ui.mull;
     m.stage = 'closed';
     const el = m.el;
-    Object.assign(m, { el: null, row: null, button: null, status: null, clock: null });
+    Object.assign(m, { el: null, row: null, button: null, status: null, clock: null, hint: null });
     hideInspect();
     if (el) {
       el.classList.add('out');
@@ -1584,6 +1630,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
   }
 
   setClock(online?.clock);
+  if (!spectate && ui.mull.stage !== 'closed' && trackerOn()) {
+    mulliganAdvice(me.id).then(a => { ui.advice = a; if (!ui.exited) paintAdvice(); });
+  }
   render();
   if (!online) pump();
   return { close: teardown };

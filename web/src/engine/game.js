@@ -56,6 +56,7 @@ export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = 
   first.bw = 1;
   draw(state, firstPlayer, OPENING_HAND[0], { triggers: false });
   draw(state, 1 - firstPlayer, OPENING_HAND[1], { triggers: false });
+  for (const p of state.players) for (const c of p.hand) Object.assign(c, { turn: 0, via: 'opening' });
   log(state, `${says(first, 'go', 'goes')} first.`);
   return state;
 }
@@ -462,7 +463,7 @@ function doMulligan(state, action) {
   p.hand = p.hand.map(c => {
     if (!out.includes(c) || !p.deck.length) return c;
     back.push(strip(c));
-    return strip(p.deck.pop());
+    return { ...strip(p.deck.pop()), turn: 0, via: 'mulligan' };
   });
   for (const c of back) p.deck.splice(randInt(state, p.deck.length + 1), 0, c);
   state.mulligan[pid] = false;
@@ -756,7 +757,10 @@ function removeFromBoard(state, m) {
   if (slot >= 0) p.board[slot] = null;
 }
 
-function addToHand(state, pid, card) {
+// `via` says how the card got there ('draw', 'returned' from the board or graveyard, or 'created'), and the
+// card keeps it with the turn it arrived: public facts (a tracker shows them on the opponent's face-down
+// cards, as card age), and only the UI and statistics read them.
+function addToHand(state, pid, card, via) {
   const p = P(state, pid);
   if (p.hand.length >= handLimit(state)) {
     p.grave.push(strip(card));
@@ -764,7 +768,7 @@ function addToHand(state, pid, card) {
     log(state, `${p.name === 'You' ? 'Your' : `${p.name}'s`} hand is full — ${defOf(card).displayName} is burned.`);
     return false;
   }
-  p.hand.push(strip(card));
+  p.hand.push({ ...strip(card), turn: state.turn, via });
   return true;
 }
 
@@ -779,8 +783,8 @@ export function draw(state, pid, n, { triggers = true } = {}) {
       continue;
     }
     const card = p.deck.pop();
-    const kept = addToHand(state, pid, card);
-    if (kept) state.events.push({ type: 'draw', pid, uid: card.uid });
+    const kept = addToHand(state, pid, card, 'draw');
+    if (kept) state.events.push({ type: 'draw', pid, uid: card.uid, id: card.id });
     if (triggers) onDraw(state, pid);
   }
 }
@@ -979,7 +983,7 @@ function applyEffect(state, src, e, targets) {
         removeFromBoard(state, m);
         state.events.push({ type: 'bounce', uid: m.uid });
         log(state, `${defOf(m).displayName} returns to its owner's hand.`);
-        if (!m.isToken) addToHand(state, m.owner, m);
+        if (!m.isToken) addToHand(state, m.owner, m, 'returned');
       }
       break;
     case 'GrantKeyword':
@@ -1006,7 +1010,7 @@ function applyEffect(state, src, e, targets) {
     }
     case 'ReturnFromGraveyardToHand': {
       const card = p.grave.pop();
-      if (card) addToHand(state, pid, card);
+      if (card) addToHand(state, pid, card, 'returned');
       break;
     }
     case 'DiscardRandom':
@@ -1034,7 +1038,7 @@ function applyEffect(state, src, e, targets) {
       for (let i = 0; i < Math.max(1, n); i++) {
         const top = Math.max(...p.hand.map(c => defOf(c).cost));
         const original = pick(state, p.hand.filter(c => defOf(c).cost === top));
-        if (original) addToHand(state, pid, newCard(state, original.id, pid));
+        if (original) addToHand(state, pid, newCard(state, original.id, pid), 'created');
       }
       break;
     }

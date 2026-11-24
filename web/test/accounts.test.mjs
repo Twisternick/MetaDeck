@@ -152,6 +152,9 @@ test('vs-AI matches are paid only from the server replay', async () => {
   const row = accounts.db.prepare("SELECT * FROM matches WHERE kind = 'ai' ORDER BY id DESC LIMIT 1").get();
   assert.equal(row.deck0, 'FPS');
   assert.equal(row.winner, won ? 0 : 1);
+  const cards = accounts.db.prepare('SELECT * FROM match_cards WHERE match = ?').all(row.id);
+  assert.deepEqual(cards.map(c => [c.seat, c.deck, c.kind, c.score]), [[0, 'FPS', 'ai', won ? 1 : 0]], "only the player's side of a vs-AI match is logged");
+  assert.ok(JSON.parse(cards[0].cards).offered.length >= 3);
 
   // A move list that stops early, or makes a move the replay can't, earns nothing.
   await new Promise(r => setTimeout(r, 2100)); // starts are rate limited per account

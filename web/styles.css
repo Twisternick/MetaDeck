@@ -739,6 +739,15 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
   position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 2; min-width: 32px; padding: 2px 8px; border-radius: 999px; text-align: center;
   font-family: var(--tech); font-weight: 700; font-size: 14px; background: #0c0f22; border: 1px solid var(--stroke-2); box-shadow: 0 4px 10px rgba(0,0,0,.6);
 }
+button.pile { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+button.pile.opens-tracker .pile-card { transition: box-shadow .2s var(--ease-out), translate .25s var(--ease-spring); }
+@media (hover: hover) and (pointer: fine) {
+  button.pile.opens-tracker:hover .pile-card:last-of-type { translate: 0 -3px; box-shadow: 0 0 0 2px var(--accent), 0 0 18px -4px var(--accent); }
+}
+button.pile.opens-tracker[aria-pressed="true"] .pile-card:last-of-type { box-shadow: 0 0 0 2px var(--accent), 0 0 18px -4px var(--accent); }
+button.pile:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+/* The HUD column on a phone has no room for a fifth button: there the deck pile opens the tracker. */
+@media (max-width: 900px) { .hud .hud-tracker { display: none; } }
 .pile-label { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-family: var(--tech); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 10px; color: var(--dim); }
 
 /* hands */
@@ -918,6 +927,38 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 .log-line { padding: 4px 0 4px 10px; border-left: 2px solid var(--stroke); margin: 2px 0; color: #b9c0dd; animation: logIn .35s var(--ease-out) both; }
 .log-line:last-child { color: var(--text); border-color: var(--accent); }
 @keyframes logIn { from { opacity: 0; transform: translateX(-6px); } }
+
+/* deck tracker drawer (src/ui/tracker.js) */
+.trk-body { flex: 1; overflow-y: auto; padding: 4px 12px 16px; scrollbar-width: thin; scrollbar-color: var(--stroke-2) transparent; }
+.trk-body h4 { margin: 14px 4px 6px; display: flex; justify-content: space-between; font-family: var(--tech); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 11px; color: var(--dim); }
+.trk-body h4 b { color: var(--text); letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.trk-list { list-style: none; margin: 0; padding: 0; }
+.trk-row {
+  display: grid; grid-template-columns: 26px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 8px; margin: 2px 0; border-radius: 8px;
+  font-size: 13px; background: linear-gradient(90deg, color-mix(in srgb, var(--my-deck, var(--accent)) 16%, transparent), transparent 70%);
+  border: 1px solid var(--stroke); animation: logIn .3s var(--ease-out) both; transition: opacity .2s var(--ease-out);
+}
+.trk-row.gone { opacity: .38; }
+.trk-cost { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--mana); color: #fff; font: 700 12px var(--tech); font-variant-numeric: tabular-nums; }
+.trk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dfe3ff; }
+.trk-count, .trk-odds, .trk-turn { font: 700 12px var(--tech); font-variant-numeric: tabular-nums; color: var(--muted); }
+.trk-odds { min-width: 3.2em; text-align: right; color: var(--cyan); }
+.trk-note { margin: 4px 4px 8px; font-size: 12.5px; color: var(--muted); }
+.trk-note.bad { color: var(--bad); }
+.trk-ages { list-style: none; margin: 0 0 6px; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+.trk-ages li { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--stroke); font: 600 12px var(--tech); color: #dfe3ff; }
+.trk-ages li b { color: var(--dim); }
+@media (hover: hover) and (pointer: fine) { .trk-row:hover { border-color: var(--stroke-2); } }
+
+/* card age on the opponent's face-down cards */
+.card-back .card-age {
+  position: absolute; left: 50%; bottom: 6%; z-index: 6; translate: -50% 0; padding: 1px 6px; border-radius: 999px; pointer-events: auto;
+  font: 700 10px/1.3 var(--tech); letter-spacing: .5px; white-space: nowrap; color: #e8ecff;
+  background: rgba(6,8,22,.88); border: 1px solid var(--stroke-2); box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.card-back .card-age.age-opening { color: var(--gold-ink, var(--accent)); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.card-back .card-age.age-mulligan { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 55%, transparent); }
+.card-back .card-age.age-returned, .card-back .card-age.age-created { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
 
 /* ---------- floaters, bursts, banners ---------- */
 /* status floaters (buffs, Nitro, Bandwidth, Fizzled...): a dark gilded plate in the effect's colour that
@@ -1722,6 +1763,18 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 .bl-verdict.watch { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .bl-verdict.weak, .bl-verdict.strong { color: #fff; background: color-mix(in srgb, var(--bad) 35%, transparent); border: 1px solid var(--bad); animation: throb 1.4s ease-in-out infinite; }
 .bl-verdict.strong { background: color-mix(in srgb, var(--violet) 35%, transparent); border-color: var(--violet); }
+/* Card guide: keep advice, sortable headers and a cost pip. */
+.bl-verdict.mull-keep { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
+.bl-verdict.mull-swap { color: #ffd6dd; background: color-mix(in srgb, var(--bad) 22%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 60%, transparent); }
+.bl-verdict.mull-either { color: var(--muted); background: var(--glass); border: 1px solid var(--stroke); }
+.bl-verdict.mull-few { color: var(--dim); border: 1px dashed var(--stroke); }
+.bl-sort { all: unset; cursor: pointer; }
+.bl-sort:hover, .bl-sort.on { color: var(--text); }
+.bl-sort.on::after { content: ' ▾'; color: var(--accent); }
+.bl-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.bl-cost { display: inline-grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--mana); color: #fff; font-family: var(--tech); font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bl-guide td small { font-size: 11px; }
+.bl-guide td { font-variant-numeric: tabular-nums; }
 
 .bl-grid-wrap { overflow-x: auto; padding-bottom: 6px; }
 .bl-grid { display: grid; grid-template-columns: 130px repeat(var(--n), minmax(58px, 1fr)); gap: 4px; min-width: 760px; }
@@ -2099,6 +2152,16 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
   transition: opacity .16s var(--ease-out), scale .32s var(--ease-spring);
 }
 .mull-slot.out .mull-mark { opacity: 1; scale: 1; }
+/* Mulligan advice (tracker.js): a pill under the card. */
+.mull-advice {
+  position: absolute; left: 50%; bottom: calc(var(--size) * -1.2); z-index: 6; translate: -50% 0; padding: .15em .9em; border-radius: 999px; white-space: nowrap;
+  font: 700 12px var(--tech); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+  background: rgba(6,8,22,.9); border: 1px solid var(--stroke-2); animation: fadeIn .4s var(--ease-out) both;
+}
+.mull-advice.advice-keep { color: var(--good); border-color: color-mix(in srgb, var(--good) 60%, transparent); box-shadow: 0 0 14px -4px var(--good); }
+.mull-advice.advice-swap { color: #ffd6dd; border-color: color-mix(in srgb, var(--bad) 65%, transparent); box-shadow: 0 0 14px -4px var(--bad); }
+.mull-advice.advice-info { text-transform: none; letter-spacing: .5px; }
+.mull-advice-note { margin: 6px auto 0; max-width: 46ch; color: var(--dim); font-size: 13px; }
 .mull-slot.leaving { animation: mullLeave .34s ease-in forwards; pointer-events: none; }
 @keyframes mullLeave { to { opacity: 0; transform: translateY(70%) rotate(10deg) scale(.6); } }
 .mull-slot.fresh { animation: revealIn .7s var(--ease-spring) calc(var(--i) * .12s) backwards; }
@@ -3491,6 +3554,7 @@ body:has(#app > .menu, #app > .match, #app > .collection, #app > .builder, #app 
 .settings-dialog h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
 .setting-row { display: grid; grid-template-columns: 80px 1fr 48px; align-items: center; gap: 12px; padding: 6px 0; }
 .setting-row.check { grid-template-columns: auto 1fr; }
+.setting-note { margin: 2px 0 0; font-size: 13px; }
 .setting-row input[type="range"] { width: 100%; accent-color: var(--accent); }
 .setting-row output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .setting-actions { display: flex; gap: 10px; flex-wrap: wrap; }

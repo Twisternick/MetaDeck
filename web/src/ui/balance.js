@@ -3,13 +3,16 @@
 // themes' variants and its own theme's other variants (identical decks never meet). Shows the matchups being
 // played, then the full balance tables, and can hand the results to Claude (saved to web/reports/ by the
 // local server, and copied to the clipboard). The mulligan check plays the same round robin with and without
-// the opening mulligan and compares the two.
+// the opening mulligan and compares the two. The card guide shows, per deck and card, whether to keep it in
+// the mulligan and how it does when drawn and played (engine/card-guide.js), from games where every opening
+// card is kept or swapped at random.
 
 import { h, storage, rectOf } from './dom.js';
 import { removeFx, deckEmblem } from './fx.js';
 import { DECKS, CARDS, STYLES, starterDecks, deckList } from '../data/index.js';
 import { LEAD_TURNS, LEAD_MIN, newLeadTally, tallyLead } from '../engine/snowball.js';
 import { newCardTally, tallyCards, cardImpact } from '../engine/card-stats.js';
+import { newGuide, addToGuide, guideRows, guideRate, MIN_SAMPLE } from '../engine/card-guide.js';
 
 const GAME_OPTIONS = [20, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 const CHUNK = 250; // games per worker job, so big matchups spread across every thread
@@ -52,6 +55,7 @@ export function balanceLab(root, { onBack }) {
   let ids = [], stats = null; // the shown scope's deck keys and results
   let starters = null; // results of the last new player check
   let mull = null; // results of the last mulligan check
+  let guide = null; // results of the last card guide run
 
   // ---------- static layout; live updates only touch text, widths and classes ----------
   const progressFill = h('div', { class: 'bl-progress-fill' });
@@ -64,6 +68,10 @@ export function balanceLab(root, { onBack }) {
   const mullBtn = h('button', { class: 'btn ghost big', onclick: () => (running ? stop(true) : startMulligan()) }, 'Compare mulligan');
   const mullTable = h('div', { class: 'bl-table-wrap' },
     h('p', { class: 'muted bl-empty' }, 'Plays the chosen decks\' round robin twice from the same shuffles, once with the opening mulligan and once without, and shows what the mulligan changes: each deck\'s win rate, the first player\'s edge, game length and how swingy games are. It plays twice the games of a balance check.'));
+  const guideBtn = h('button', { class: 'btn ghost big', onclick: () => (running ? stop(true) : startGuide()) }, 'Card guide');
+  const guideChips = h('div', { class: 'chips' });
+  const guideTable = h('div', { class: 'bl-table-wrap' },
+    h('p', { class: 'muted bl-empty' }, 'For every deck and card: keep it or swap it in the mulligan, and how its games go when it is drawn and played. The run plays the chosen decks\' round robin with every opening card kept or swapped at random (the AI plays the rest of the game as usual), so a card\'s kept and swapped win rates differ only because of that one choice. Cards in two copies show up in more opening hands, so Every variant gives the most data per card.'));
   const sendBtn = h('button', { class: 'btn primary big online', disabled: true, onclick: () => sendToClaude() }, 'Send stats to Claude');
   const sendNote = h('p', { class: 'bl-send-note muted' });
   const blurb = h('p');
@@ -161,7 +169,7 @@ export function balanceLab(root, { onBack }) {
         blurb,
         h('div', { class: 'bl-games' }, h('span', { class: 'muted' }, 'Decks'), scopeChips),
         h('div', { class: 'bl-games' }, h('span', { class: 'muted' }, 'Games per matchup'), gameChips), estimate),
-      h('div', { class: 'bl-actions' }, runBtn, starterBtn, mullBtn, sendBtn)),
+      h('div', { class: 'bl-actions' }, runBtn, starterBtn, mullBtn, guideBtn, sendBtn)),
     sendNote,
     h('div', { class: 'bl-progress rise', style: { '--i': 1 } }, progressFill, h('div', { class: 'bl-progress-text' }, progressText, rateText)),
     h('div', { class: 'bl-live rise', style: { '--i': 2 } },
@@ -177,6 +185,7 @@ export function balanceLab(root, { onBack }) {
     h('section', { class: 'rise', style: { '--i': 7 } }, h('h2', null, 'Card outliers'), cardTable),
     h('section', { class: 'rise', style: { '--i': 8 } }, h('h2', null, 'New player check'), starterTable),
     h('section', { class: 'rise', style: { '--i': 9 } }, h('h2', null, 'Mulligan check'), mullTable),
+    h('section', { class: 'rise', style: { '--i': 10 } }, h('h2', null, 'Card guide'), guideChips, guideTable),
   ));
   showScope();
 
@@ -207,7 +216,7 @@ export function balanceLab(root, { onBack }) {
     runBtn.textContent = 'Stop';
     runBtn.classList.remove('primary');
     runBtn.classList.add('danger');
-    starterBtn.disabled = mullBtn.disabled = true;
+    starterBtn.disabled = mullBtn.disabled = guideBtn.disabled = true;
     renderChips();
 
     const card = next => {
@@ -281,7 +290,7 @@ export function balanceLab(root, { onBack }) {
     running = { workers: [], started: performance.now(), busy: 0, starters: true };
     starterBtn.textContent = 'Stop';
     starterBtn.classList.add('danger');
-    runBtn.disabled = mullBtn.disabled = true;
+    runBtn.disabled = mullBtn.disabled = guideBtn.disabled = true;
     renderChips();
     starterTable.replaceChildren(h('p', { class: 'muted bl-empty' }, 'Playing starter decks…'));
     let frame = 0;
@@ -347,7 +356,7 @@ export function balanceLab(root, { onBack }) {
     running = { workers: [], started: performance.now(), busy: 0, mulligan: true };
     mullBtn.textContent = 'Stop';
     mullBtn.classList.add('danger');
-    runBtn.disabled = starterBtn.disabled = true;
+    runBtn.disabled = starterBtn.disabled = guideBtn.disabled = true;
     renderChips();
     mullTable.replaceChildren(h('p', { class: 'muted bl-empty' }, `Playing ${SCOPES[scope].label.toLowerCase()} with and without the mulligan…`));
     let frame = 0;
@@ -366,13 +375,121 @@ export function balanceLab(root, { onBack }) {
     }, () => finishMulligan());
   }
 
+  // ---------- card guide ----------
+  // The chosen decks' round robin with every opening card kept or swapped at random, each side's cards counted
+  // under its archetype (so the three lists of a genre pool their games).
+  function startGuide() {
+    const scope = prefs.scope;
+    const keys = SCOPES[scope].entries.map(e => e.key);
+    guide = { scope, gamesPer: prefs.games, tally: newGuide(), games: 0, total: pairingsOf(keys.length) * prefs.games, deck: guide?.deck ?? DECKS[0].id, sort: 'offered' };
+    const chunks = Math.ceil(prefs.games / CHUNK);
+    const baseSeed = Math.floor(Math.random() * 1e9);
+    const queue = [];
+    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+      const A = ENTRY[keys[i]], B = ENTRY[keys[j]];
+      for (let c = 0; c < chunks; c++) {
+        queue.push({ key: `${A.key}|${B.key}`, a: A.key, b: B.key, aArch: A.arch, bArch: B.arch, aCards: A.cards, bCards: B.cards,
+          games: Math.min(CHUNK, prefs.games - c * CHUNK), seed: baseSeed + queue.length * 100003, explore: true });
+      }
+    }
+    running = { workers: [], started: performance.now(), busy: 0, guide: true };
+    guideBtn.textContent = 'Stop';
+    guideBtn.classList.add('danger');
+    runBtn.disabled = starterBtn.disabled = mullBtn.disabled = true;
+    renderChips();
+    guideTable.replaceChildren(h('p', { class: 'muted bl-empty' }, `Playing ${SCOPES[scope].label.toLowerCase()} with random mulligans…`));
+    let frame = 0;
+    pool(queue, r => {
+      for (const side of [0, 1]) {
+        const score = r.winner === side ? 1 : r.winner === 'draw' ? 0.5 : 0;
+        addToGuide(guide.tally, archOf(side ? r.b : r.a), r.cards[side], score);
+      }
+      guide.games++;
+      if (!frame) frame = setTimeout(() => {
+        frame = 0;
+        if (!running) return;
+        const secs = (performance.now() - running.started) / 1000;
+        progressFill.style.width = `${(100 * guide.games) / guide.total}%`;
+        progressText.textContent = `Card guide: ${guide.games.toLocaleString()} / ${guide.total.toLocaleString()} games`;
+        rateText.textContent = secs > 0.5 ? `${Math.round(guide.games / secs)} games/s · ${duration((guide.total - guide.games) / (guide.games / secs || 1))} left` : '';
+      }, 120);
+    }, () => finishGuide());
+  }
+
+  function finishGuide(partial = false) {
+    running = null;
+    guide.finishedAt = new Date();
+    guide.partial = partial;
+    guideBtn.textContent = 'Card guide';
+    guideBtn.classList.remove('danger');
+    runBtn.disabled = starterBtn.disabled = mullBtn.disabled = false;
+    renderChips();
+    progressFill.style.width = '100%';
+    progressText.textContent = `Card guide: ${guide.games.toLocaleString()} games`;
+    rateText.textContent = '';
+    paintGuide();
+    sendBtn.disabled = false;
+  }
+
+  // The chosen deck's cards, sorted by the chosen column. Clicking a column header sorts by it.
+  function paintGuide() {
+    if (!guide?.finishedAt) return;
+    guideChips.replaceChildren(...DECKS.filter(d => guide.tally[d.id]).map(d => h('button', {
+      class: `chip${guide.deck === d.id ? ' selected' : ''}`, style: { '--deck': d.color },
+      onclick: () => { guide.deck = d.id; paintGuide(); },
+    }, deckEmblem(d), ' ', d.name)));
+    const d = guide.tally[guide.deck];
+    if (!d) { guideTable.replaceChildren(h('p', { class: 'muted bl-empty' }, 'No games for this deck.')); return; }
+    const base = guideRate(d);
+    const rows = guideRows(d).filter(r => CARDS[r.id] && !CARDS[r.id].isToken);
+    const cols = [
+      ['card', 'Card', r => -CARDS[r.id].cost],
+      ['advice', 'Mulligan', r => r.advice.diff ?? -9],
+      ['keptWR', 'Kept WR', r => r.keptWR ?? -1],
+      ['swappedWR', 'Swapped WR', r => r.swappedWR ?? -1],
+      ['openingWR', 'In opening hand', r => r.openingWR ?? -1],
+      ['drawnWR', 'Drawn WR', r => r.drawnWR ?? -1],
+      ['playedWR', 'Played WR', r => r.playedWR ?? -1],
+      ['turn', 'Turn played', r => -(r.turn ?? 99)],
+      ['held', 'Turns held', r => -(r.held ?? 99)],
+      ['offered', 'Offered', r => r.offered],
+    ];
+    const key = cols.find(c => c[0] === guide.sort) ?? cols.at(-1);
+    rows.sort((x, y) => key[2](y) - key[2](x));
+    const wr = (x, n) => h('td', { class: x == null ? 'muted' : x > base + 0.03 ? 'good' : x < base - 0.03 ? 'bad' : '' }, x == null ? '–' : pct1(x), n != null ? h('small', { class: 'muted' }, ` ${n}`) : null);
+    guideTable.replaceChildren(
+      h('div', { class: 'bl-summary' },
+        stat('Deck', archName(guide.deck)),
+        stat('Games', d.games.toLocaleString()),
+        stat('Deck win rate', pct1(base)),
+        stat('Keep', rows.filter(r => r.advice.kind === 'keep').length),
+        stat('Swap', rows.filter(r => r.advice.kind === 'swap').length)),
+      guide.gamesPer < 250 ? h('p', { class: 'bl-warn' }, `Only ${guide.gamesPer} games per matchup: most cards won't have enough opening hands to tell keeping from swapping. Use 1,000 or more.`) : '',
+      h('table', { class: 'bl-table bl-guide' },
+        h('thead', null, h('tr', null, cols.map(([k, label]) => h('th', null, h('button', {
+          class: `bl-sort${guide.sort === k ? ' on' : ''}`, 'aria-sort': guide.sort === k ? 'descending' : null,
+          onclick: () => { guide.sort = k; paintGuide(); },
+        }, label))))),
+        h('tbody', null, rows.map(r => {
+          const def = CARDS[r.id];
+          return h('tr', { style: { '--deck': deck(guide.deck).color } },
+            h('td', { class: 'bl-td-deck' }, h('span', { class: 'bl-cost' }, def.cost), ' ', def.displayName),
+            h('td', null, h('span', { class: `bl-verdict mull-${r.advice.kind}`, title: r.advice.diff == null ? `Needs ${MIN_SAMPLE} kept and ${MIN_SAMPLE} swapped games.` : `Kept minus swapped: ${signedPct(r.advice.diff)} (noise ±${pct1(r.advice.noise)}).` }, r.advice.label)),
+            wr(r.keptWR, r.keptN), wr(r.swappedWR, r.swappedN), wr(r.openingWR), wr(r.drawnWR), wr(r.playedWR),
+            h('td', null, r.turn == null ? '–' : r.turn.toFixed(1)),
+            h('td', null, r.held == null ? '–' : r.held.toFixed(1)),
+            h('td', { class: 'muted' }, r.offered.toLocaleString()));
+        }))),
+      h('p', { class: 'muted bl-legend' }, `${guide.gamesPer} games per matchup${guide.partial ? ' (stopped early)' : ''}; the small numbers are how many games each rate comes from. Kept and Swapped WR: the deck's win rate when the opening hand offered the card and it was kept, or swapped away. Keep or Swap means the difference is bigger than its noise; Either means it isn't (yet). In opening hand: it ended up in the opening hand after the mulligan. Drawn WR counts the opening hand too. Green and red are 3% or more above or below the deck's own ${pct1(base)}. A card played late wins more often partly because the game lasted, so Played WR flatters expensive cards: the Card outliers table corrects for that.`));
+  }
+
   function finishMulligan(partial = false) {
     running = null;
     mull.finishedAt = new Date();
     mull.partial = partial;
     mullBtn.textContent = 'Compare mulligan';
     mullBtn.classList.remove('danger');
-    runBtn.disabled = starterBtn.disabled = false;
+    runBtn.disabled = starterBtn.disabled = guideBtn.disabled = false;
     renderChips();
     progressFill.style.width = '100%';
     progressText.textContent = `Mulligan check: ${mull.games.toLocaleString()} games`;
@@ -411,7 +528,7 @@ export function balanceLab(root, { onBack }) {
     starters.partial = partial;
     starterBtn.textContent = 'Check starter decks';
     starterBtn.classList.remove('danger');
-    runBtn.disabled = mullBtn.disabled = false;
+    runBtn.disabled = mullBtn.disabled = guideBtn.disabled = false;
     renderChips();
     progressFill.style.width = '100%';
     progressText.textContent = `Starter decks: ${starters.games.toLocaleString()} games`;
@@ -442,7 +559,7 @@ export function balanceLab(root, { onBack }) {
     runBtn.textContent = 'Check game balance';
     runBtn.classList.add('primary');
     runBtn.classList.remove('danger');
-    starterBtn.disabled = mullBtn.disabled = false;
+    starterBtn.disabled = mullBtn.disabled = guideBtn.disabled = false;
     renderChips();
     activeGrid.replaceChildren(h('p', { class: 'muted bl-empty' }, `All ${stats.games.toLocaleString()} games finished in ${duration(seconds)}.`));
     paintLive(new Map());
@@ -455,15 +572,20 @@ export function balanceLab(root, { onBack }) {
     for (const w of running.workers) w.terminate();
     if (running.starters) {
       if (byUser && starters.games) finishStarters(true);
-      else { running = null; starterBtn.textContent = 'Check starter decks'; starterBtn.classList.remove('danger'); runBtn.disabled = mullBtn.disabled = false; renderChips(); }
+      else { running = null; starterBtn.textContent = 'Check starter decks'; starterBtn.classList.remove('danger'); runBtn.disabled = mullBtn.disabled = guideBtn.disabled = false; renderChips(); }
+      return;
+    }
+    if (running.guide) {
+      if (byUser && guide.games) finishGuide(true);
+      else { running = null; guideBtn.textContent = 'Card guide'; guideBtn.classList.remove('danger'); runBtn.disabled = starterBtn.disabled = mullBtn.disabled = false; renderChips(); }
       return;
     }
     if (running.mulligan) {
       if (byUser && mull.games) finishMulligan(true);
-      else { running = null; mullBtn.textContent = 'Compare mulligan'; mullBtn.classList.remove('danger'); runBtn.disabled = starterBtn.disabled = false; renderChips(); }
+      else { running = null; mullBtn.textContent = 'Compare mulligan'; mullBtn.classList.remove('danger'); runBtn.disabled = starterBtn.disabled = guideBtn.disabled = false; renderChips(); }
       return;
     }
-    starterBtn.disabled = mullBtn.disabled = false;
+    starterBtn.disabled = mullBtn.disabled = guideBtn.disabled = false;
     running = null;
     runBtn.textContent = 'Check game balance';
     runBtn.classList.add('primary');
@@ -634,12 +756,14 @@ export function balanceLab(root, { onBack }) {
   }
 
   async function sendToClaude() {
-    if (!Object.values(results).some(s => s?.report) && !starters?.rows && !mull?.report) return;
-    const markdown = toMarkdown(results, starters, mull);
+    if (!Object.values(results).some(s => s?.report) && !starters?.rows && !mull?.report && !guide?.finishedAt) return;
+    const markdown = toMarkdown(results, starters, mull, guide?.finishedAt ? guide : null);
+    // The card guide also goes to the deck guide pages (server/pages.mjs), as its raw tallies.
+    const cardGuide = guide?.finishedAt ? { generated: guide.finishedAt.toISOString(), scope: guide.scope, gamesPer: guide.gamesPer, decks: guide.tally } : undefined;
     sendBtn.disabled = true;
     let saved = null;
     try {
-      const res = await fetch('/api/meta-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markdown }) });
+      const res = await fetch('/api/meta-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markdown, cardGuide }) });
       if (res.ok) saved = (await res.json()).path;
     } catch { /* static hosting without the local server */ }
     let copied = false;
@@ -662,6 +786,8 @@ function stopRun() { if (running) { for (const w of running.workers) w.terminate
 
 const stat = (label, value) => h('div', { class: 'bl-stat rise' }, h('span', null, label), h('b', null, value));
 const pct = x => `${Math.round(x * 100)}%`;
+const pct1 = x => `${(x * 100).toFixed(1)}%`;
+const signedPct = x => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`;
 const duration = secs => (secs < 90 ? `${Math.max(1, Math.round(secs))}s` : secs < 5400 ? `${Math.round(secs / 60)} min` : `${(secs / 3600).toFixed(1)} h`);
 const archOf = id => ENTRY[id].arch;
 const archName = arch => DECKS.find(d => d.id === arch).name;
@@ -809,7 +935,7 @@ function starterRows(st) {
   }).sort((a, b) => a.rate - b.rate);
 }
 
-function toMarkdown(results, st = null, mull = null) {
+function toMarkdown(results, st = null, mull = null, guide = null) {
   const out = [];
   out.push('# MetaDeck meta report', '');
   if (st?.rows) {
@@ -820,7 +946,25 @@ function toMarkdown(results, st = null, mull = null) {
   }
   for (const s of [results.archetypes, results.variants]) if (s?.report) out.push(...runMarkdown(s));
   if (mull?.report) out.push(...mulliganMarkdown(mull));
+  if (guide) out.push(...guideMarkdown(guide));
   return out.join('\n');
+}
+
+// Per deck: what to keep and swap, then the card table.
+function guideMarkdown(g) {
+  const out = ['## Card guide', '', `${SCOPES[g.scope].label} played with every opening card kept or swapped at random, ${g.gamesPer} games per matchup, ${g.games} games${g.partial ? ' (stopped early)' : ''}. Each archetype pools its lists. Kept and Swapped WR are the deck's win rate when the opening hand offered the card and it was kept or swapped; Keep or Swap means the gap is beyond its 95% noise.`, ''];
+  const f = x => (x == null ? '–' : `${(x * 100).toFixed(1)}%`);
+  for (const d of DECKS) {
+    const t = g.tally[d.id];
+    if (!t) continue;
+    const rows = guideRows(t).filter(r => CARDS[r.id] && !CARDS[r.id].isToken).sort((a, b) => (b.advice.diff ?? -9) - (a.advice.diff ?? -9));
+    const name = r => CARDS[r.id].displayName;
+    out.push(`### ${d.name}`, '', `${t.games} games, deck win rate ${f(guideRate(t))}. Keep: ${rows.filter(r => r.advice.kind === 'keep').map(name).join(', ') || 'none'}. Swap: ${rows.filter(r => r.advice.kind === 'swap').map(name).join(', ') || 'none'}.`, '');
+    out.push('| Cost | Card | Mulligan | Kept WR | Swapped WR | Opening WR | Drawn WR | Played WR | Turn played | Held |', '|---|---|---|---|---|---|---|---|---|---|');
+    for (const r of rows) out.push(`| ${CARDS[r.id].cost} | ${name(r)} | ${r.advice.label} | ${f(r.keptWR)} (${r.keptN}) | ${f(r.swappedWR)} (${r.swappedN}) | ${f(r.openingWR)} | ${f(r.drawnWR)} | ${f(r.playedWR)} | ${r.turn == null ? '–' : r.turn.toFixed(1)} | ${r.held == null ? '–' : r.held.toFixed(1)} |`);
+    out.push('');
+  }
+  return out;
 }
 
 function mulliganMarkdown(m) {

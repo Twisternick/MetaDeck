@@ -89,6 +89,13 @@ const MIGRATIONS = [
   `ALTER TABLE matches ADD COLUMN style0 TEXT;
    ALTER TABLE matches ADD COLUMN style1 TEXT;
    CREATE INDEX matches_at ON matches(at);`,
+  // 7: what happened to each side's cards (engine/card-log.js), for real players' card stats (server/card-stats.mjs).
+  // No player column: a card log says nothing about who played it.
+  `CREATE TABLE match_cards (
+     match INTEGER NOT NULL, seat INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL, deck TEXT NOT NULL, style TEXT,
+     first INTEGER NOT NULL, score REAL NOT NULL, cards TEXT NOT NULL, PRIMARY KEY (match, seat)
+   );
+   CREATE INDEX match_cards_deck ON match_cards(deck, at);`,
 ];
 
 // Open (or create) the database and bring its schema up to date. `file` null or ':memory:' keeps it in memory.
@@ -135,6 +142,13 @@ export function logMatch(db, { kind, players, decks, styles = [null, null], winn
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(at.toISOString(), kind, players[0] ?? null, players[1] ?? null, decks[0], decks[1], styles[0] ?? null, styles[1] ?? null,
       winner === 0 || winner === 1 ? winner : null, turns, seconds, ending, rated ? 1 : 0, stars[0] ?? null, stars[1] ?? null).lastInsertRowid);
+}
+
+// Record one side's card log (engine/card-log.js) for a match logMatch recorded: `first` is whether that
+// side went first and `score` 1, 0.5 or 0.
+export function logCards(db, { match, seat, kind, deck, style = null, first, score, cards, at = new Date() }) {
+  db.prepare(`INSERT OR REPLACE INTO match_cards (match, seat, at, kind, deck, style, first, score, cards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(match, seat, at.toISOString(), kind, deck, style, first ? 1 : 0, score, JSON.stringify(cards));
 }
 
 // Copy the live database to <dir>/metadeck-YYYY-MM-DD.db (a consistent snapshot, safe while the server

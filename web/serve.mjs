@@ -34,6 +34,7 @@ import { createSite, loadSiteConfig } from './server/site.mjs';
 import { installLog } from './server/log.mjs';
 import { backup } from './server/db.mjs';
 import { createPages } from './server/pages.mjs';
+import { createCardStats } from './server/card-stats.mjs';
 import { createLiveMeta } from './server/live-meta.mjs';
 import { createAssetStamps } from './server/asset-stamps.mjs';
 import { handleAccountApi, sessionToken } from './server/account-api.mjs';
@@ -219,17 +220,23 @@ function readBody(req, res, max, then) {
 const json = (res, status, body) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
 const isJson = req => /^application\/json\b/i.test(req.headers['content-type'] ?? '');
 
-// The Balance lab's "Send stats to Claude" button saves its report here, where Claude can read it.
+// The Balance lab's "Send stats to Claude" button saves its report here, where Claude can read it, and its
+// card guide (when it ran one) next to it for the deck guide pages and the in-game mulligan advice.
 // It writes a file, so it only accepts requests from this machine, addressed to localhost (which stops
 // DNS rebinding), from the game's own page, as JSON (which a cross-site form can't send).
 const reportFile = path.join(root, 'reports', 'meta-latest.md');
-const pages = createPages({ publicUrl, reportFile });
+const cardGuideFile = path.join(root, 'reports', 'card-guide.json');
+const cardStats = createCardStats({ db: accounts.db, labFile: cardGuideFile });
+const pages = createPages({ publicUrl, reportFile, cardStats });
 function saveReport(req, res) {
   if (!fromThisMachine(req) || !sameOrigin(req) || !isJson(req)) { res.writeHead(403).end('Reports can only be saved from the machine running the server.'); return; }
-  readBody(req, res, 1_000_000, body => {
+  readBody(req, res, 4_000_000, body => {
     const markdown = body?.markdown;
     if (typeof markdown !== 'string' || !markdown) { res.writeHead(400).end('Expected { markdown }'); return; }
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+    if (body.cardGuide?.decks && typeof body.cardGuide.decks === 'object') {
+      fs.writeFile(cardGuideFile, JSON.stringify(body.cardGuide), err => { if (err) console.error('card guide:', err); });
+    }
     fs.writeFile(reportFile, markdown, err => {
       if (err) { res.writeHead(500).end('Could not save the report'); return; }
       json(res, 200, { path: 'web/reports/meta-latest.md' });
@@ -435,6 +442,11 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { ...headers, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
         res.end(req.method === 'HEAD' ? undefined : body);
         return;
+      }
+      case '/api/card-stats': {
+        const q = new URL(req.url, 'http://x').searchParams;
+        const r = cardStats.get({ deck: q.get('deck'), days: q.get('days'), source: q.get('source') });
+        return json(res, r.ok ? 200 : 400, r);
       }
       case '/api/live-meta': {
         const q = new URL(req.url, 'http://x').searchParams;

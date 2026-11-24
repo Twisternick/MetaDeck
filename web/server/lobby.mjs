@@ -39,7 +39,8 @@ import { createGame, applyAction, decisionPlayer } from '../src/engine/game.js';
 import { getDeck, deckErrors } from '../src/data/index.js';
 import { START_HP, MAX_HAND } from '../src/engine/constants.js';
 import { missingCards, founderTitle, loadoutFor } from '../src/data/economy.js';
-import { logMatch } from './db.mjs';
+import { logMatch, logCards } from './db.mjs';
+import { cardLog } from '../src/engine/card-log.js';
 import { offensiveName } from './names.mjs';
 
 export const EMOTES = ['hello', 'wellplayed', 'thanks', 'oops', 'wow', 'gg'];
@@ -420,6 +421,9 @@ export function createLobby({
       shuffle: cryptoShuffle,
       mulligan: true,
     });
+    room.cards = cardLog();
+    room.cards.watch(room.game);
+    room.first = room.game.active;
     room.game.events = [];
     room.startedAt = Date.now();
     room.ranked = !!(social && room.visibility === 'quick' && a.account && b.account);
@@ -454,6 +458,7 @@ export function createLobby({
       return;
     }
     const events = game.events.splice(0);
+    room.cards?.watch(game, events);
     // Several turns in a row with no move at all: treat the match as abandoned rather than stall the opponent.
     room.idle[actor] = extra.timeout && action.type === 'end' ? room.idle[actor] + 1 : extra.timeout ? room.idle[actor] : 0;
     const abandoned = room.idle[actor] >= idleTurns && !game.over;
@@ -475,11 +480,17 @@ export function createLobby({
     game.paid = true;
     const winner = game.winner === 0 || game.winner === 1 ? game.winner : null;
     const ranked = room.ranked ? social.recordRanked(room.seats[0].account, room.seats[1].account, winner) : null;
-    logMatch(accounts.db, {
+    const match = logMatch(accounts.db, {
       kind: 'online', players: room.seats.map(p => p.account?.key ?? null), decks: game.players.map(p => p.deckId),
       styles: game.players.map(p => p.style), winner, turns: game.turn, seconds: Math.round((Date.now() - room.startedAt) / 1000), ending: game.ending ?? 'hero',
       rated: !!ranked, stars: ranked ? ranked.map(r => r.change) : [null, null],
     });
+    if (room.cards) {
+      room.cards.result().forEach((cards, i) => logCards(accounts.db, {
+        match, seat: i, kind: 'online', deck: game.players[i].deckId, style: game.players[i].style,
+        first: room.first === i, score: winner === null ? 0.5 : winner === i ? 1 : 0, cards,
+      }));
+    }
     room.seats.forEach((p, i) => {
       if (!p.account) return;
       const out = accounts.recordOnline(p.account, {
@@ -631,7 +642,9 @@ export function createLobby({
 }
 
 // What one seat may see: its own hand, the opponent's hand only while it is revealed, and no deck
-// order or RNG seed.
+// order or RNG seed. A face-down card still shows what anyone at the table would know: the turn it came
+// into the hand and how (card age, as a deck tracker shows it). A seat sees how many of each card are left
+// in its own deck, which it could count itself, but not their order.
 export function view(state, seat) {
   const { events, rng, ...rest } = state;
   return {
@@ -642,10 +655,17 @@ export function view(state, seat) {
     players: state.players.map(p => ({
       ...p,
       deck: p.deck.map(() => ({ hidden: true, owner: p.id })),
-      hand: p.id === seat || p.revealedTurn === state.turn ? p.hand : p.hand.map(() => ({ hidden: true, owner: p.id })),
+      hand: p.id === seat || p.revealedTurn === state.turn ? p.hand : p.hand.map(c => ({ hidden: true, owner: p.id, turn: c.turn, via: c.via })),
+      ...(p.id === seat ? { remaining: countIds(p.deck) } : {}),
     })),
   };
 }
+
+const countIds = cards => {
+  const out = {};
+  for (const c of cards) out[c.id] = (out[c.id] ?? 0) + 1;
+  return out;
+};
 
 // The opponent learns how many cards a seat replaced, not which: uids give away the deck list's order.
 function actionFor(action, actor, seat) {

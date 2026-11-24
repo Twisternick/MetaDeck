@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { audioSettings, setAudio, sfx } from './audio.js';
 import { resetTips, tipsEnabled, setTipsEnabled } from './tutorial.js';
 import { feedbackDialog } from './feedback.js';
+import { trackerOn, setTrackerOn } from './tracker.js';
 
 // `screen` names where it's opened from, for the feedback it can send.
 export function settingsButton({ onTutorial, screen = 'menu' } = {}) {
@@ -34,6 +35,8 @@ function openSettings(onTutorial, screen) {
   };
   const tips = h('input', { type: 'checkbox', checked: tipsEnabled(),
     onchange: () => setTipsEnabled(tips.checked) });
+  const helpers = h('input', { type: 'checkbox', checked: trackerOn(),
+    onchange: () => setTrackerOn(helpers.checked) });
   const reset = h('button', { class: 'btn ghost small', onclick: () => {
     resetTips();
     tips.checked = true;
@@ -49,6 +52,9 @@ function openSettings(onTutorial, screen) {
       h('label', { class: 'setting-row check' }, tips, 'Show first-time tips'),
       h('div', { class: 'setting-actions' }, reset, onTutorial && h('button', { class: 'btn ghost small',
         onclick: () => { dialog.close(); onTutorial(); } }, 'Play the tutorial'))),
+    h('section', null, h('h3', null, 'Deck tracker'),
+      h('label', { class: 'setting-row check' }, helpers, 'Mulligan advice and card age on the opponent’s hand'),
+      h('p', { class: 'muted setting-note' }, 'In a match, the Tracker button (or tapping your deck) lists the cards left in your deck and what the opponent has played.')),
     h('section', null, h('h3', null, 'Feedback'),
       h('div', { class: 'setting-actions' }, h('button', { class: 'btn ghost small',
         onclick: () => { dialog.close(); feedbackDialog({ screen }); } }, 'Report a bug or send an idea'))),
