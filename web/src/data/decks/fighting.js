@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Fighting',
@@ -47,5 +47,12 @@ export default {
     S('FIG_S10_SuddenDeath', 'Sudden Death', 4, [fx('DealDamage', 2, 'FriendlyPlayer'), fx('DealDamage', 5, 'EnemyPlayer')]),
     S('FIG_S11_SuperArt', 'Super Art', 4, [fx('DealDamage', 5, 'EnemyMonster'), fx('Draw', 1, 'None', { cond: 'CardsPlayed2' })], NEW),
     S('FIG_S16_UltimateCombo', 'Ultimate Combo', 4, [fx('DealDamage', 3, 'EnemyPlayer'), fx('DealDamage', 3, 'EnemyPlayer', { cond: 'CardsPlayed2' })], NEW),
+
+    // Solitaire: Ultra Combo. Chain cheap cards and attacks into a 10-hit turn.
+    S('FIG_W01_UltraMeter', 'Ultra Meter', 0, [fx('StartObjective', 0, 'None', { objective: 'UltraCombo' }), fx('Draw', 1)], EPIC),
+    S('FIG_W02_FrameData', 'Frame Data', 0, [fx('Draw', 1)], RARE),
+    S('FIG_W03_CancelInto', 'Cancel Into', 1, [fx('Draw', 1), fx('Draw', 1, 'None', { cond: 'CardsPlayed2' })], RARE),
+    S('FIG_W04_AssistCall', 'Assist Call', 1, [fx('SummonToken', 1, 'None', { token: 'token_assist' })], RARE),
+    M('FIG_W05_ComboArtist', 'Combo Artist', 3, 2, 2, ['Rush', 'Combo'], [fx('SummonToken', 1, 'None', { token: 'token_assist' })], RARE),
   ],
 };

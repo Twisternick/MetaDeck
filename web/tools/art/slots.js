@@ -317,6 +317,9 @@ Object.assign(SUBJECT_NOTE, {
   CCG_M20_Misprint: 'Draw a card creature whose printed image is smeared and doubled, ink colors misaligned like a bad print.',
   CCG_M23_GameStoreOwner: 'Draw a friendly shopkeeper behind a counter of display cases and booster boxes, young and aproned.',
   CCG_M24_MythicRare: 'Draw a radiant winged sphinx rising from a single card on a dark altar.',
+  CCG_W05_KingOfTheStack: 'Draw a crowned king figure made of stacked playing cards, sitting on top of a tall neat pile of cards in ascending order.',
+  CCG_W01_DealTheTableau: 'Draw a lone pair of hands dealing seven neat piles of cards across a green felt table, one card face up on each pile.',
+  CCG_M26_OPCard: 'Draw an absurdly overpowered chimera bursting out of a single cracked card: dragon wings, armored plates, a glowing shield, a sniper scope eye, racing-flame trails and a crown, its rules text spilling off the card edge like a waterfall.',
   CCG_S07_Errata: 'Draw a giant card flipping in mid-air while a quill crosses out its two stat numbers in red ink and writes them back the other way round.',
   CCG_M19_AlternatePrinting: 'Draw a printing press stamping out a card whose stat numbers come out mirrored, a slightly wrong twin of the card beside it.',
   CCG_S01_DraftNight: 'Draw a lively game-store table at night, players tearing open packs, cards fanning through the air under warm lamplight.',
@@ -687,6 +690,17 @@ const TERM_ICON = {
   Objection: ['a raised open hand, palm forward', 'trigger'],
   Typo: ['a pencil with its eraser end worn down', 'economy'],
   Exile: ['a swirling dark void portal', 'combat'],
+  // The objectives (OBJECTIVES), each genre's own way to win.
+  'Search and Destroy': ['a round time bomb with a blinking red light and a short fuse', 'bonus'],
+  'Survive the Night': ['an old pocket watch with its hands near midnight and a crescent moon behind it', 'bonus'],
+  'Coin Rush': ['a single shiny gold coin with a star stamped on it', 'bonus'],
+  'Max Level': ['a gold crest with the roman numeral V above a pair of wings', 'bonus'],
+  'Final Lap': ['a waving black-and-white checkered flag', 'bonus'],
+  'Ultra Combo': ['a clenched fist trailing a streak of hit sparks', 'bonus'],
+  Championship: ['a gold trophy cup with two handles', 'bonus'],
+  'World Conquest': ['a small globe with a flag planted on top', 'bonus'],
+  Metropolis: ['a cluster of three skyscrapers, the middle one tallest', 'bonus'],
+  Solitaire: ['a neat fanned stack of playing cards with an ace on top', 'bonus'],
 };
 // What to draw per House Rule (src/engine/constants.js RULES).
 const RULE_ICON = {

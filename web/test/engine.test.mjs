@@ -8,7 +8,7 @@ import {
 import { chooseAction, chooseMulligan } from '../src/engine/ai.js';
 import { DECKS, CARDS, deckList, starterDecks, deckErrors, DECK_SIZE, MAX_COPIES } from '../src/data/index.js';
 import { rulesText } from '../src/engine/text.js';
-import { CHOSEN_TARGETINGS, START_HP } from '../src/engine/constants.js';
+import { CHOSEN_TARGETINGS, START_HP, KEYWORDS, OBJECTIVES } from '../src/engine/constants.js';
 
 // A quiet game: both decks are the vanilla Monster Card, player 0 active on turn 3 with 10 Bandwidth.
 function setup(seed = 42) {
@@ -112,11 +112,12 @@ test('the AI mulligans for a curve, and keeps everything on easy', () => {
   assert.deepEqual(chooseAction(s, { difficulty: 'easy' }), { type: 'mulligan', uids: [] });
 });
 
-test('every deck has exactly 40 unique, valid cards', () => {
+test('every deck has 45 unique, valid cards: 40, plus 5 for its objective (Card Game 46, with OP Card)', () => {
   assert.equal(DECKS.length, 10);
   for (const deck of DECKS) {
-    assert.equal(deck.cards.length, 40, deck.id);
-    assert.equal(new Set(deck.cards.map(c => c.cardId)).size, 40, deck.id);
+    const size = deck.id === 'CardGame' ? 46 : 45;
+    assert.equal(deck.cards.length, size, deck.id);
+    assert.equal(new Set(deck.cards.map(c => c.cardId)).size, size, deck.id);
     for (const c of deck.cards) {
       assert.ok(!rulesText(c).includes('['), `${c.cardId} has unformatted text: ${rulesText(c)}`);
       const chosen = c.effects.filter(e => (e.trigger || 'play') === 'play' && CHOSEN_TARGETINGS.has(e.targeting));
@@ -364,18 +365,23 @@ test('AI plays complete games between every deck using only legal actions', () =
   }
 });
 
-test('every archetype has three legal, distinct starter decks', () => {
+test('every archetype has four legal, distinct starter decks, the fourth its Solitaire list', () => {
   for (const deck of DECKS) {
     const starters = starterDecks(deck.id);
-    assert.equal(starters.length, 3, deck.id);
+    assert.equal(starters.length, 4, deck.id);
     for (const st of starters) assert.deepEqual(deckErrors(deck.id, st.cards), [], `${deck.id} ${st.name}`);
     const lists = starters.map(st => [...st.cards].sort().join());
-    assert.equal(new Set(lists).size, 3, `${deck.id} starters differ`);
+    assert.equal(new Set(lists).size, 4, `${deck.id} starters differ`);
+    assert.equal(starters[3].style, 'Solitaire', deck.id);
+    const objective = deck.cards.find(c => c.cardId.includes('_W01_'));
+    assert.equal(objective.effects[0].effectType, 'StartObjective', deck.id);
+    assert.equal(OBJECTIVES[objective.effects[0].objective].deck, deck.id, `${deck.id} starts its own objective`);
+    for (const c of deck.cards.filter(c => /_W0d_/.test(c.cardId))) assert.ok(starters[3].cards.includes(c.cardId), `${starters[3].name} runs ${c.displayName}`);
   }
 });
 
 test('deck rules: size, copy limit and archetype', () => {
-  const pool = deckList('RPG');
+  const pool = deckList('RPG').slice(0, DECK_SIZE);
   assert.deepEqual(deckErrors('RPG', pool), []);
   assert.equal(deckErrors('RPG', pool.slice(1)).length, 1);
   const tooMany = [...pool.slice(MAX_COPIES + 1), ...Array(MAX_COPIES + 1).fill(pool[0])];
@@ -424,4 +430,25 @@ test('conditional attack bonuses are reported by keyword', () => {
   s.events.length = 0;
   ok(applyAction(s, { type: 'attack', uid: runner.uid, target: 'P1' }));
   assert.ok(s.events.some(e => e.type === 'keyword' && e.keyword === 'Momentum' && e.text === '+1 ATK'));
+});
+
+test('OP Card has every keyword but Structure, and they all work at once', () => {
+  const op = CARDS.CCG_M26_OPCard;
+  assert.deepEqual(new Set(op.keywords), new Set(Object.keys(KEYWORDS).filter(k => k !== 'Structure')), 'a new keyword goes on OP Card too');
+  const s = setup();
+  const victim = placeMonster(s, 1, 'CCG_M03_MonsterCard');
+  const deckBefore = s.players[0].deck.length;
+  const hp = s.players[0].hp;
+  ok(applyAction(s, { type: 'play', uid: giveCard(s, 0, 'CCG_M26_OPCard').uid }));
+  assert.equal(s.players[0].hp, hp - 8, 'it costs 8 HP too');
+  const board = s.players[0].board.filter(Boolean);
+  const m = board.find(x => x.id === 'CCG_M26_OPCard');
+  assert.ok(board.some(x => x.id === 'token_citizen'), 'Populate');
+  assert.ok(victim.silenced, 'Judge Call');
+  assert.equal(s.players[0].deck.length, deckBefore + 1, 'Copy');
+  assert.ok(s.players[0].deck.slice(-3).concat(s.players[0].deck.slice(0, 3)).some(c => c.id === 'CCG_M26_OPCard'), 'the copy is near the top');
+  assert.ok(hasKeyword(m, 'Stealth'));
+  ok(applyAction(s, { type: 'attack', uid: m.uid, target: 'P1' })); // Rush
+  assert.ok(!hasKeyword(m, 'Stealth'), 'attacking reveals it');
+  assert.equal(effectiveCost(s, giveCard(s, 1, 'CCG_S08_Topdeck')), CARDS.CCG_S08_Topdeck.cost + 1, 'Tax');
 });

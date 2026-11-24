@@ -923,3 +923,48 @@ Control     48%     49%
 ```
 
 Every starter now wins between **43% and 56%** (it was 40% to 60%). Top: Restless Dead 56%, Team Spirit 55%. Bottom: Fast Break 43%, Warp Zone 44%. Blitz Squad is at 48% (it was 40%). Each genre's best starter wins 51% to 56%. Matchups at 20% or worse fell from 28 to 16. Most of what's left is Fortress against the Card Game lists (12–18%): Errata turns a 0-Attack wall into a dead card, which is the counter the House Rules pass designed.
+
+## Objectives: a second way to win for every genre
+
+Each genre now has an objective: a win that isn't bringing the enemy to 0 HP. A card starts it (a 0–3 mana spell, plus a second card for the genres that needed the consistency), a tracker on the hero panel shows the progress, and completing it ends the match. Each genre got five new cards (codes W01–W05, pinned to Epic or Rare so no existing card's rarity moved) and a fourth starter, its Solitaire list, which unlocks at archetype level 2. The AI has a sixth style, Solitaire, that weighs its own objective 2.5 times as much as the other styles do. Every style weighs the enemy's objective, so it attacks the Bomb, kills the leveled hero, or clears a board that's about to count.
+
+| Genre | Objective | Goal | Counts | Solitaire list |
+|---|---|---|---|---|
+| FPS | Search and Destroy | 2 ticks | A Bomb (0/5 Guard Structure) ticks at your turn start; with no Bomb the count resets | Bomb Squad |
+| Horror | Survive the Night | 6 hours | One per turn start of yours | Until Dawn |
+| Platformer | Coin Rush | 10 Coins | Each hit on the enemy player and each kill by attacking | Coin Hunt |
+| RPG | Max Level | Level 4 (9 XP) | Your highest-level monster, live | Hero’s Journey |
+| Racing | Final Lap | 12 Nitro | Nitro gained after the flag; spending doesn't take it back | Endurance Race |
+| Fighting | Ultra Combo | 8 hits | Cards played plus attacks made in one turn | Infinite Combo |
+| Sports | Championship | 6 goals | Each hit on the enemy player | Golden Boot |
+| Strategy | World Conquest | 4 monsters | Your board at the start of your turn | Grand Conquest |
+| City Builder | Metropolis | 15 Population | 1 per Citizen and 2 per District you summon | Population Boom |
+| Card Game | Solitaire | Ace to 6 | Cards whose paid cost is the next number, in order | Patience |
+
+**Tuning.** The first goals were set by feel and then simulated: each Solitaire list against every other genre's starters, 720 to 1,440 games each, tracking how many of its wins came through the objective.
+- Patience won 67%, but only 14% of those wins through Solitaire: King of the Stack (then 7 mana, 6/7) and two Tournament Winners made it a big-body deck. King of the Stack became 6 · 4/5, and the list lost both Tournament Winners and both Card Collectors for draw and cost-fillers, which brought it to 47%.
+- Infinite Combo landed a 10-hit combo in 7% of its wins, so the goal became 8.
+- Hero’s Journey (27%) and Grand Conquest (22%) were too slow. The goals dropped to Level 4 and 4 monsters, Grindstone went from 3 mana to 2, Chosen One from 2/3 to 2/4, Levy to 2 mana for two Soldiers, and Imperial Legion and Hold the Line to 4 and 2 mana.
+- The objective card was the bottleneck. With two copies in 40 cards, a list had started its objective in only about 65% of games by the time they ended, while Bomb Squad, with two cards that plant a Bomb, managed 93%. Chosen One, Imperial Legion, Brick Breaker and Suburb now start their objectives too, and the AI never mulligans an objective card.
+- Coin Hunt (61%) and Population Boom (60%) overshot after that, so their goals went back up to 10 and 15.
+
+Final run, each Solitaire list against every other genre's starters (1,440 games each):
+
+| List | Win rate | Wins through the objective |
+|---|---|---|
+| Golden Boot | 56% | 71% |
+| Until Dawn | 55% | 93% |
+| Grand Conquest | 54% | 97% |
+| Population Boom | 51% | 98% |
+| Coin Hunt | 51% | 91% |
+| Endurance Race | 49% | 94% |
+| Infinite Combo | 49% | 42% |
+| Patience | 47% | 51% |
+| Bomb Squad | 47% | 68% |
+| Hero’s Journey | 42% | 86% |
+
+In the full round robin of all 40 starters (60 games per pairing), every list wins between **41% and 56%**, and the styles stay level: Aggro 49%, Midrange 51%, Combo 50%, Solitaire 50%, Ramp 52%, Control 49%. The old lists stayed where they were. Hero’s Journey is the weakest: its objective dies with its hero, which every removal spell answers.
+
+## OP Card
+
+A 10-mana Card Game legendary with every keyword in the game except Structure, which would stop it attacking. Its stats barely matter. Rush lets it attack (and leave Stealth) the turn it lands, and from then on Guard, Powered Up, Checkpoint and Fortify make any body a wall that takes about three hits. A 2/2 tested as strong as a 7/7. With no drawback, one copy in place of Holo Chase Dragon lifted a Card Game list 6–8 points, and two copies 18–25. The price is now **Play: deal 8 damage to you**, which simulated as about even for one copy in Banlist Control and Copy Combo, and +1.4 points in Topdeck Tempo. A turn-start discard was also tried and changed nothing. Its rarity is pinned to Legendary, so it didn't push Ban Hammer and Banned Card down a rarity.

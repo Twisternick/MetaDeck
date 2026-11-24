@@ -3045,6 +3045,9 @@ button.pile:focus-visible { outline: 2px solid var(--accent); outline-offset: 4p
   display: flex; flex-direction: column; justify-content: center;
 }
 .card .card-kws { justify-content: center; margin-bottom: .15em; }
+.kw-chip.kw-many { --kw: #ffd35c; background: linear-gradient(100deg, #ff5c8a, #ffb648, #5cffc8, #5cb8ff, #b05cff); background-size: 300% 100%; animation: kw-many 4s linear infinite; }
+@keyframes kw-many { to { background-position: 300% 0; } }
+@media (prefers-reduced-motion: reduce) { .kw-chip.kw-many { animation: none; } }
 .card > .card-body[data-fit] { font-size: calc(.92em * var(--fit)); line-height: 1.12; }
 .card > .card-stats { position: absolute; inset: 0; margin: 0; z-index: 3; pointer-events: none; }
 .card > .card-stats .stat { position: absolute; top: 89.4%; width: 16%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; font-size: 1.45em; pointer-events: auto; }
@@ -4073,6 +4076,21 @@ body:has(#app > .match) .bg-grain { opacity: .045; }
   font-family: var(--tech); font-weight: 700; font-size: 10px; letter-spacing: .8px; text-transform: uppercase;
   padding: 1px 6px; border-radius: 6px; background: rgba(20,8,30,.85); border: 1px solid color-mix(in srgb, var(--violet) 60%, transparent); color: #ffd0d0; }
 .minion-ruled s { text-decoration-color: var(--bad); text-decoration-thickness: 2px; }
+/* Objective tracker: gold plate whose fill grows with progress, pulsing once one more step wins. */
+.hero-meta .objective {
+  flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap;
+  position: relative; overflow: hidden; cursor: help; color: var(--gold-ink);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 34%, transparent) var(--pct), rgba(6,8,22,.7) var(--pct));
+}
+.hero-meta .objective .objective-name { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hero-meta .objective b { margin-left: auto; color: #fff; font-variant-numeric: tabular-nums; }
+.hero-meta .objective.near { animation: objective-near 1.4s var(--ease-out) infinite; }
+@keyframes objective-near {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  50% { box-shadow: 0 0 14px 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+}
+.match-result .objective-win { font-family: var(--tech); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
 .hero-meta .objection { color: #ffd0d0; border-color: color-mix(in srgb, var(--bad) 55%, transparent); cursor: help; }
 
 @media (max-width: 700px) {

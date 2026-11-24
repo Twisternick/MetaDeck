@@ -11,7 +11,7 @@ import { CARDS, deckStyle } from '../data/index.js';
 import {
   START_HP, BOARD_SLOTS, MAX_HAND, MAX_BANDWIDTH, OPENING_HAND, TURN_LIMIT,
   LEVEL_UP_XP, LEVEL_UP_BONUS, CHOSEN_TARGETINGS,
-  RULES, RULE_TURNS, LIMITED_BOARD, PAUPER_MAX_COST, RULE_HAND, ON_PLAY_KEYWORDS,
+  RULES, RULE_TURNS, LIMITED_BOARD, PAUPER_MAX_COST, RULE_HAND, ON_PLAY_KEYWORDS, OBJECTIVES,
 } from './constants.js';
 import { pick, randInt, shuffleInPlace } from './rng.js';
 
@@ -33,6 +33,7 @@ export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = 
       deck: [], hand: [], grave: [], board: Array(BOARD_SLOTS).fill(null),
       playedThisTurn: 0, attacksThisTurn: 0, revealedTurn: -1,
       objection: false, // Rules Lawyer: this player's next spell does nothing
+      objective: null, // this player's own way to win, once a card starts it: { id, progress } (OBJECTIVES)
     })),
     // The House Rule in play: { id, owner, until (its last turn), keyword (Errata Week) }, or null.
     rule: null,
@@ -102,6 +103,7 @@ function clonePlayer(p) {
     hand: p.hand.map(cloneCard),
     grave: p.grave.map(cloneCard),
     board: p.board.map(cloneMonster),
+    objective: p.objective && { ...p.objective },
   };
 }
 
@@ -527,6 +529,7 @@ function doPlay(state, action, asResponse) {
     p.grave.push(strip(card));
   }
   if (!asResponse) p.playedThisTurn++;
+  if (p.objective && OBJECTIVES[p.objective.id].measure === 'foundation' && cost === p.objective.progress + 1) advanceObjective(state, pid, 1);
 
   if (asResponse) resolvePending(state);
   return OK;
@@ -613,6 +616,7 @@ function resolveAttack(state, att, target) {
     att.attacks++;
     owner.attacksThisTurn++;
     damagePlayer(state, facePid, dmg);
+    if (dmg > 0) objectiveOn(state, att.owner, 'face');
     afterAttack(state, att, false);
     return;
   }
@@ -656,6 +660,7 @@ function resolveAttack(state, att, target) {
 }
 
 function afterAttack(state, att, killed) {
+  if (killed) objectiveOn(state, att.owner, 'kill');
   if (!survives(att)) return;
   if (killed && hasKeyword(att, 'Devour')) {
     att.mods.push({ atk: 1, hp: 1 });
@@ -707,6 +712,8 @@ function doEndTurn(state) {
   }
   if (state.rule?.id === 'BalancePatch') balancePatch(state);
   runTriggers(state, np.id, 'turnStart');
+  if (np.objective && OBJECTIVES[np.objective.id].measure === 'board') setObjective(state, np.id, monsters(state, np.id).filter(alive).length);
+  objectiveOn(state, np.id, 'turnStart');
   return OK;
 }
 
@@ -732,6 +739,8 @@ function summon(state, pid, card, { played = false } = {}) {
   errataKeyword(state, m);
   p.board[slot] = m;
   state.events.push({ type: 'summon', uid: m.uid, deckId: p.deckId });
+  if (card.id === 'token_citizen') objectiveOn(state, pid, 'citizen');
+  if (def.keywords.includes('District')) objectiveOn(state, pid, 'district');
   return m;
 }
 
@@ -870,11 +879,78 @@ function cleanup(state) {
 function checkWinner(state) {
   if (state.over) return;
   const dead = state.players.filter(p => p.hp <= 0);
-  if (!dead.length) return;
+  if (!dead.length) return checkObjectives(state);
   state.over = true;
   state.pending = null;
   state.winner = dead.length === 2 ? 'draw' : opp(dead[0].id);
   log(state, state.winner === 'draw' ? 'Both players fall — draw!' : `${says(P(state, state.winner), 'win', 'wins')}!`);
+}
+
+// ---------------------------------------------------------------- objectives
+
+// Progress toward a player's objective (OBJECTIVES), as far as it can be read off the state now: the stored
+// count, except `level` and `hits`, which are read live, and `board`, which shows the board as it stands
+// (only the count at the start of the turn wins; doEndTurn stores that).
+export function objectiveProgress(state, pid) {
+  const p = P(state, pid);
+  const o = p.objective;
+  if (!o) return 0;
+  switch (OBJECTIVES[o.id].measure) {
+    case 'level': return Math.max(0, ...monsters(state, pid).filter(alive).map(m => 1 + Math.floor(m.xp / LEVEL_UP_XP)));
+    case 'hits': return state.active === pid ? p.playedThisTurn + p.attacksThisTurn : 0;
+    case 'board': return monsters(state, pid).filter(alive).length;
+    default: return o.progress;
+  }
+}
+
+function startObjective(state, pid, id) {
+  const p = P(state, pid);
+  if (p.objective?.id === id) return;
+  p.objective = { id, progress: 0 };
+  state.events.push({ type: 'objective', pid, id, progress: 0, start: true });
+  log(state, `${says(p, 'start', 'starts')} ${OBJECTIVES[id].name}.`);
+}
+
+// Something that counts toward objectives happened for `pid` (the `on` kinds in OBJECTIVES).
+function objectiveOn(state, pid, kind, n = 1) {
+  const o = P(state, pid).objective;
+  const per = o && OBJECTIVES[o.id].on?.[kind];
+  if (per) advanceObjective(state, pid, per * n);
+}
+
+function advanceObjective(state, pid, n) {
+  const o = P(state, pid).objective;
+  if (o) setObjective(state, pid, o.progress + n);
+}
+
+function setObjective(state, pid, progress) {
+  const o = P(state, pid).objective;
+  const def = OBJECTIVES[o.id];
+  progress = Math.max(0, Math.min(def.goal, progress));
+  if (progress === o.progress) return;
+  o.progress = progress;
+  state.events.push({ type: 'objective', pid, id: o.id, progress });
+  log(state, `${def.name}: ${progress}/${def.goal}.`);
+}
+
+// A completed objective wins the match (the active player's first, if both finish at once). One that
+// `needs` a monster on the board (the Bomb) starts over whenever there's none.
+function checkObjectives(state) {
+  for (const pid of [state.active, opp(state.active)]) {
+    const p = P(state, pid);
+    if (!p.objective) continue;
+    const def = OBJECTIVES[p.objective.id];
+    if (def.needs && !monsters(state, pid).some(m => m.id === def.needs && alive(m))) setObjective(state, pid, 0);
+    const live = def.measure === 'level' || def.measure === 'hits';
+    if ((live ? objectiveProgress(state, pid) : p.objective.progress) < def.goal) continue;
+    state.over = true;
+    state.pending = null;
+    state.winner = pid;
+    state.ending = p.objective.id;
+    state.events.push({ type: 'objective', pid, id: p.objective.id, progress: def.goal, done: true });
+    log(state, `${says(p, 'complete', 'completes')} ${def.name} and ${p.name === 'You' ? 'win' : 'wins'}!`);
+    return;
+  }
 }
 
 // ---------------------------------------------------------------- effects
@@ -997,6 +1073,8 @@ function applyEffect(state, src, e, targets) {
       if (state.rule?.keyword === e.keyword) break;
       for (const m of mons) if (!m.tempKw.includes(e.keyword)) { m.tempKw.push(e.keyword); keywordEvent(state, e.keyword, m, 'This turn'); }
       break;
+    case 'StartObjective': startObjective(state, pid, e.objective); break;
+    case 'Advance': if (p.objective?.id === e.objective) advanceObjective(state, pid, n); break;
     case 'RemoveKeyword': for (const m of mons) { removeKeyword(m, e.keyword); keywordEvent(state, e.keyword, m, 'Lost'); } break;
     case 'SummonToken': for (let i = 0; i < Math.max(1, n); i++) summonToken(state, pid, e.token); break;
     case 'Revive': {
@@ -1148,6 +1226,7 @@ function gainNitro(state, pid, n) {
   const p = P(state, pid);
   p.nitro = Math.max(0, p.nitro + n);
   state.events.push({ type: 'nitro', pid, amount: n });
+  if (n > 0) objectiveOn(state, pid, 'nitro', n);
 }
 
 function gainXP(state, m, n) {

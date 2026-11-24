@@ -18,3 +18,7 @@ export const fx = (effectType, amount = 0, targeting = 'None', opts = {}) => ({ 
 export const QUICK = { speedWindow: 'Quick' };
 export const NEW = { isNew: true };
 export const QUICK_NEW = { speedWindow: 'Quick', isNew: true };
+// New cards that pin their own rarity (data/economy.js), so adding them shifts no other card's.
+export const EPIC = { isNew: true, rarity: 'epic' };
+export const RARE = { isNew: true, rarity: 'rare' };
+export const QUICK_RARE = { speedWindow: 'Quick', isNew: true, rarity: 'rare' };

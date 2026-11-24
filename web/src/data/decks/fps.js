@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'FPS',
@@ -47,5 +47,12 @@ export default {
     S('FPS_S15_DroneStrike', 'Drone Strike', 3, [fx('SummonToken', 2, 'None', { token: 'token_drone' }), fx('DealDamage', 1, 'RandomEnemyMonster')], NEW),
     S('FPS_S10_RespawnTimer', 'Respawn Timer', 4, [fx('Revive')]),
     S('FPS_S12_Airstrike', 'Airstrike', 6, [fx('DealDamage', 3, 'AllEnemyMonsters')], NEW),
+
+    // Solitaire: Search and Destroy. Plant the Bomb and keep it alive for two of your turns.
+    S('FPS_W01_PlantTheBomb', 'Plant the Bomb', 3, [fx('StartObjective', 0, 'None', { objective: 'SearchAndDestroy' }), fx('SummonToken', 1, 'None', { token: 'token_bomb' })], EPIC),
+    M('FPS_W02_SiteAnchor', 'Site Anchor', 3, 2, 5, ['Guard', 'Fortify'], [], RARE),
+    S('FPS_W03_HoldTheSite', 'Hold the Site', 2, [fx('Buff', 0, 'AllFriendlyMonsters', { attack: 0, health: 2 })], QUICK_RARE),
+    S('FPS_W04_TickTock', 'Tick Tock', 2, [fx('Advance', 1, 'None', { objective: 'SearchAndDestroy' }), fx('Draw', 1)], RARE),
+    M('FPS_W05_BombTechnician', 'Bomb Technician', 5, 3, 5, ['Guard'], [fx('StartObjective', 0, 'None', { objective: 'SearchAndDestroy' }), fx('SummonToken', 1, 'None', { token: 'token_bomb' })], RARE),
   ],
 };

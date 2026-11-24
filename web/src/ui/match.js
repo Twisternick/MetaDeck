@@ -13,11 +13,11 @@ import {
 import {
   createGame, applyAction, legalActions, decisionPlayer, playInfo, attackInfo, attackTargets,
   effectiveCost, findMonster, playerRef, defOf, hasKeyword, hasGuard, attackBonuses, canBoost, boostCost,
-  printedCost, handAttack, canSummon, ruleTurnsLeft,
+  printedCost, handAttack, canSummon, ruleTurnsLeft, objectiveProgress,
 } from '../engine/game.js';
 import { chooseAction } from '../engine/ai.js';
 import { getDeck, deckList, CARDS } from '../data/index.js';
-import { BOARD_SLOTS, START_HP, KEYWORDS, RULES, TERMS, LIMITED_BOARD } from '../engine/constants.js';
+import { BOARD_SLOTS, START_HP, KEYWORDS, RULES, TERMS, LIMITED_BOARD, OBJECTIVES } from '../engine/constants.js';
 import { rulesLines } from '../engine/text.js';
 import { kwName, kwIcon, ruleIcon, kwColor, kwKind, kwText, kwHint, richText, glossaryList } from './keywords.js';
 import { sfx, music, playEvents } from './audio.js';
@@ -32,6 +32,9 @@ const EMOTE_MS = 2600;
 
 const DRAG_THRESHOLD = 8;
 const LONG_PRESS_MS = 380;
+
+// Objective callouts and trackers are gold, like the goal they count toward.
+const OBJECTIVE_GOLD = '#ffd35c';
 
 // myCards / oppCards are deck lists (card ids); without one, that side plays its archetype's whole pool.
 // online = { seat, state, clock, send(msg), subscribe(fn) } plays a server match instead: state is the
@@ -853,6 +856,12 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       if (e.type === 'suppress') { callout(key, { keyword: 'Suppression', name: 'Suppressed', text: "Can't attack next turn" }); continue; }
       if (e.type === 'silence') { callout(key, { keyword: 'Silence', name: 'Silenced', text: 'Loses keywords and text' }); continue; }
       if (e.type === 'rule' && e.id) { callout(key, { keyword: 'House Rule', icon: ruleIcon(e.id), name: RULES[e.id].name, text: e.keyword ? `${kwName(e.keyword)} switched off` : 'New House Rule' }); continue; }
+      if (e.type === 'objective') {
+        const o = OBJECTIVES[e.id];
+        callout(key, { keyword: o.name, icon: kwIcon(o.name), name: o.name, color: OBJECTIVE_GOLD,
+          text: e.done ? 'Complete!' : e.start ? `Objective: ${o.goal} ${o.unit[o.goal === 1 ? 0 : 1]}` : `${e.progress}/${o.goal}` });
+        continue;
+      }
       if (e.type === 'altart') { callout(key, { keyword: 'Alt Art', text: `${e.count} card${e.count === 1 ? '' : 's'} rewritten` }); continue; }
       if (e.type === 'fizzle' && !e.keyword) callout(key, { keyword: 'Quick', name: 'Fizzle', text: e.why, color: '#9aa3c2' });
       let text = null, cls = '';
@@ -1222,10 +1231,22 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         h('div', { class: 'hero-meta' },
           p.nitro || p.deckId === 'Racing' ? h('span', { class: 'nitro', title: 'Nitro' }, 'Nitro', h('b', null, p.nitro)) : null,
           p.fatigue ? h('span', { title: 'Fatigue' }, 'Fatigue', h('b', null, p.fatigue)) : null,
+          p.objective ? renderObjective(pid) : null,
           p.objection ? h('span', { class: 'objection', 'data-tip': `Rules Lawyer: ${TERMS.Objection}`, 'data-tip-title': 'Objection' }, kwIcon('Objection'), ' Next spell blocked') : null,
           p.hand.length && pid !== HUMAN ? h('span', { title: 'Cards in hand' }, 'Hand', h('b', null, p.hand.length)) : null),
       ),
     );
+  }
+
+  // A player's objective (OBJECTIVES): its name, progress and a fill bar, glowing once one more step wins.
+  function renderObjective(pid) {
+    const def = OBJECTIVES[state.players[pid].objective.id];
+    const n = objectiveProgress(state, pid);
+    const note = def.measure === 'board' ? ` Counted at the start of the turn: ${n} on the board now.` : '';
+    return h('span', {
+      class: `objective${n >= def.goal - 1 ? ' near' : ''}`, style: { '--pct': `${Math.min(100, (n / def.goal) * 100)}%` },
+      'data-tip': def.text + note, 'data-tip-title': def.name, tabindex: '0', 'aria-label': `${def.name}: ${n} of ${def.goal}`,
+    }, kwIcon(def.name), h('em', { class: 'objective-name' }, def.name), h('b', null, `${n}/${def.goal}`));
   }
 
   function renderBandwidth(pid, big) {
@@ -1609,6 +1630,8 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
           ? `${state.players[HUMAN].name} (${me.name}) vs ${state.players[OPP].name} (${them.name}) · ${state.turn} turns`
           : `${me.name} vs ${them.name} · ${state.turn} turns`),
         online && forfeitLine ? h('p', { class: 'muted' }, forfeitLine) : null,
+        OBJECTIVES[state.ending] && !draw ? h('p', { class: 'objective-win' }, kwIcon(OBJECTIVES[state.ending].name),
+          ` ${state.players[state.winner].name === 'You' ? 'You' : state.players[state.winner].name} completed ${OBJECTIVES[state.ending].name}`) : null,
         ui.rewards?.render ? ui.rewards.render() : null,
         h('div', { class: 'dialog-actions' },
           online ? renderOnlineRematch() : h('button', { class: 'btn primary', onclick: () => { teardown(); onRematch(); } }, 'Rematch'),

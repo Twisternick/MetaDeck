@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Platformer',
@@ -47,5 +47,12 @@ export default {
     S('PLA_S09_OneUp', 'One-Up', 4, [fx('Revive')]),
     S('PLA_S11_StarPower', 'Star Power', 5, [fx('GrantKeyword', 0, 'AllFriendlyMonsters', { keyword: 'PoweredUp' })], NEW),
     S('PLA_S10_BossKey', 'Boss Key', 6, [fx('Destroy', 0, 'EnemyMonster')]),
+
+    // Solitaire: Coin Rush. Hop past Guards and stomp enemies for Coins.
+    S('PLA_W01_CoinBlock', 'Coin Block', 1, [fx('StartObjective', 0, 'None', { objective: 'CoinRush' }), fx('Advance', 1, 'None', { objective: 'CoinRush' })], EPIC),
+    M('PLA_W02_BrickBreaker', 'Brick Breaker', 2, 2, 2, ['DoubleJump'], [fx('StartObjective', 0, 'None', { objective: 'CoinRush' }), fx('Advance', 1, 'None', { objective: 'CoinRush' })], RARE),
+    S('PLA_W03_CoinHeaven', 'Coin Heaven', 3, [fx('Advance', 2, 'None', { objective: 'CoinRush' }), fx('Draw', 1)], RARE),
+    M('PLA_W04_CoinMagnet', 'Coin Magnet', 3, 2, 3, [], [fx('Advance', 1, 'None', { objective: 'CoinRush', trigger: 'turnStart' })], RARE),
+    M('PLA_W05_TreasureRunner', 'Treasure Runner', 4, 3, 3, ['Rush', 'DoubleJump'], [], RARE),
   ],
 };

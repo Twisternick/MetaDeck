@@ -30,13 +30,15 @@ export const LEGENDARY_PITY = 30;   // a pack without a Legendary in this many i
 
 // Each archetype's first starter is its core set: all Common, and every new player owns it. Of the 15
 // cards the core set leaves out, the two most expensive are Legendary, the next three Epic, the rest Rare.
-// Rarity says how hard a card is to collect, not how strong it is.
+// Rarity says how hard a card is to collect, not how strong it is. A card can pin its own (card.rarity);
+// it then doesn't count toward the two/three, so adding it shifts no other card's rarity.
 export const CARD_RARITY = {};
 export const CORE_COPIES = {}; // cardId -> copies in the core set (what a new player owns)
 for (const deck of DECKS) {
   const core = starterDecks(deck.id)[0].cards;
   for (const [id, n] of countCards(core)) CORE_COPIES[id] = n;
-  const rest = deck.cards.filter(c => !CORE_COPIES[c.cardId])
+  for (const c of deck.cards) if (c.rarity) CARD_RARITY[c.cardId] = c.rarity;
+  const rest = deck.cards.filter(c => !CORE_COPIES[c.cardId] && !c.rarity)
     .sort((a, b) => b.cost - a.cost || a.cardId.localeCompare(b.cardId));
   rest.forEach((c, i) => { CARD_RARITY[c.cardId] = i < 2 ? 'legendary' : i < 5 ? 'epic' : 'rare'; });
   for (const c of deck.cards) CARD_RARITY[c.cardId] ??= 'common';
@@ -513,13 +515,14 @@ export function claimSeason(p, track, tier, rng = Math.random) {
 
 export const ARCH_LEVEL_XP = 10;
 export const ARCH_MAX_LEVEL = 10;
-// Levels that unlock a starter deck (the other two starters, after the free core set).
-export const STARTER_UNLOCKS = { 4: 1, 7: 2 };
+// Levels that unlock a starter deck (the other three starters, after the free core set). The Solitaire
+// list (index 3) comes first, at level 2, so every genre's own way to win is in reach early.
+export const STARTER_UNLOCKS = { 2: 3, 4: 1, 7: 2 };
 export const archLevel = xp => Math.min(ARCH_MAX_LEVEL, 1 + Math.floor(xp / ARCH_LEVEL_XP));
 export const archInfo = (p, id) => p.arch[id] ?? { xp: 0, games: 0, wins: 0 };
 export const starterUnlockLevel = index => Number(Object.keys(STARTER_UNLOCKS).find(l => STARTER_UNLOCKS[l] === index)) || 1;
 
-// Each level gives a pack of that archetype; levels 4 and 7 also give the cards of the next starter deck.
+// Each level gives a pack of that archetype; levels 2, 4 and 7 also give the cards of a starter deck.
 export function levelRewards(deckId, level) {
   const out = [{ type: 'pack', kind: deckId, n: 1 }];
   const starter = STARTER_UNLOCKS[level];

@@ -1,7 +1,7 @@
 // Builds readable rules text from effect data (port of the C# EffectText formatter).
 
 import { CARDS } from '../data/index.js';
-import { KEYWORDS, CHOSEN_TARGETINGS, RULES, RULE_TURNS } from './constants.js';
+import { KEYWORDS, CHOSEN_TARGETINGS, RULES, RULE_TURNS, OBJECTIVES } from './constants.js';
 
 const TARGET_NOUN = {
   Self: 'this',
@@ -112,6 +112,8 @@ function sentence(e, t, prev) {
     case 'Objection': return "Objection: your opponent's next spell does nothing";
     case 'ExileGraveyards': return 'Exile both graveyards';
     case 'Typo': return "Typo: your opponent's monsters in hand cost 1 more until played";
+    case 'StartObjective': return `start ${OBJECTIVES[e.objective].name}`;
+    case 'Advance': { const o = OBJECTIVES[e.objective]; return `add ${n} ${o.unit[n === 1 ? 0 : 1]} to ${o.name}`; }
     case 'ReprintErrata': return `summon a copy of ${t} with its printed Attack and Health swapped`;
     default: return `[${e.effectType}]`;
   }

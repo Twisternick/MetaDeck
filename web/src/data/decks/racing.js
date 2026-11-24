@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Racing',
@@ -47,5 +47,12 @@ export default {
     S('RAC_S15_SpinOut', 'Spin Out', 3, [fx('DealDamage', 3, 'EnemyMonster'), fx('DealDamage', 2, 'AllEnemyMonsters', { nitroCost: 2 })], NEW),
     S('RAC_S09_FullThrottle', 'Full Throttle', 4, [fx('BuffAttackThisTurn', 2, 'AllFriendlyMonsters')]),
     S('RAC_S10_PodiumFinish', 'Podium Finish', 5, [fx('DealDamage', 4, 'EnemyPlayer'), fx('DealDamage', 4, 'EnemyPlayer', { nitroCost: 2 })]),
+
+    // Solitaire: Final Lap. Bank Nitro from every source until the checkered flag.
+    S('RAC_W01_GreenFlag', 'Green Flag', 1, [fx('StartObjective', 0, 'None', { objective: 'FinalLap' }), fx('GainNitro', 1)], EPIC),
+    M('RAC_W02_FuelTruck', 'Fuel Truck', 3, 1, 5, ['Guard'], [fx('GainNitro', 1, 'None', { trigger: 'turnStart' })], RARE),
+    S('RAC_W03_SlingshotPass', 'Slingshot Pass', 2, [fx('GainNitro', 3)], RARE),
+    M('RAC_W04_PitLaneChief', 'Pit Lane Chief', 4, 3, 4, [], [fx('GainNitro', 2), fx('GainNitro', 1, 'None', { trigger: 'turnEnd' })], RARE),
+    S('RAC_W05_CheckeredSprint', 'Checkered Sprint', 3, [fx('GainNitro', 2), fx('Draw', 1)], RARE),
   ],
 };

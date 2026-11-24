@@ -12,17 +12,18 @@ import { rulesText } from '../src/engine/text.js';
 import { MIN_GAMES } from './live-meta.mjs';
 import { cardStatsTable } from '../src/ui/card-stats-table.js';
 import { MIN_SAMPLE } from '../src/engine/card-guide.js';
-import { KEYWORDS, TERMS, RULES, START_HP, BOARD_SLOTS, MAX_HAND, MAX_BANDWIDTH, OPENING_HAND } from '../src/engine/constants.js';
+import { KEYWORDS, TERMS, RULES, OBJECTIVES, START_HP, BOARD_SLOTS, MAX_HAND, MAX_BANDWIDTH, OPENING_HAND } from '../src/engine/constants.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const slug = deck => deck.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const deckBySlug = s => DECKS.find(d => slug(d) === s);
 const deckUrl = deck => `/decks/${slug(deck)}`;
+const OBJECTIVE_NAMES = new Set(Object.values(OBJECTIVES).map(o => o.name)); // listed on their own, not as terms
 const pct = n => `${Math.round(n * 10) / 10}%`;
 // A deck's card by its code ('M14' for 'HOR_M14_HauntedTitan').
 const cardByCode = (deck, code) => deck.cards.find(c => c.cardId.split('_')[1] === code);
-// Guide text with each [M14] shown as that card's name, linked to its row in the card table.
-const guideText = (deck, text) => esc(text).replace(/\[([MS]\d+)\]/g, (_, code) => {
+// Guide text with each [M14] (or [S03], [W01]) shown as that card's name, linked to its row in the card table.
+const guideText = (deck, text) => esc(text).replace(/\[([MSW]\d+)\]/g, (_, code) => {
   const card = cardByCode(deck, code);
   return card ? `<a class="card-ref" href="#${esc(card.cardId)}">${esc(card.displayName)}</a>` : code;
 });
@@ -158,7 +159,7 @@ ${scripts.map(s => `<script type="module" src="${s}"></script>`).join('\n')}
       title: 'All 10 Genre Decks — MetaDeck Card Battler',
       description: `Every MetaDeck deck is a video game genre: ${DECKS.map(d => d.name).join(', ')}. See how each one plays, its keywords and its cards.`,
       body: `<h1>The genre decks</h1>
-<p class="lede">Every deck in MetaDeck is a video game genre with its own keywords and its own way to win. Each has a pool of 40 cards and three complete decks with a guide on how to play them.</p>
+<p class="lede">Every deck in MetaDeck is a video game genre with its own keywords and its own way to win. Each has a pool of at least 40 cards and three complete decks with a guide on how to play them.</p>
 <ul class="deck-grid">${DECKS.map(d => `
   <li style="--deck:${esc(d.color)}" data-deck="${esc(d.id)}"><a href="${deckUrl(d)}">
     <img src="/assets/img/decks/${esc(d.id)}.webp" alt="${esc(d.name)} deck art" loading="lazy" width="400" height="225">
@@ -296,7 +297,7 @@ ${cardTable(all, { deckCol: true })}`,
   }
 
   function metaPage(data) {
-    // What the tier list ranks: the 30 starter lists, or the genres for an older report.
+    // What the tier list ranks: the starter lists, or the genres for an older report.
     const ranked = data.variants ?? data.decks.map(r => ({ ...r, name: r.deck.name }));
     const tiers = [1, 2, 3].map(t => [t, ranked.filter(r => r.tier === t)]).filter(([, rows]) => rows.length);
     const games = data.games ? `${data.games.toLocaleString('en-US')} ` : '';
@@ -366,7 +367,7 @@ ${data.styles.length ? `<div><h2>By play style</h2>
 <p class="lede">MetaDeck is a one-on-one card battler. Pick a genre deck, then play the AI, a friend or ranked opponents online. The game also has an interactive tutorial.</p>
 <section class="prose">
 <h2>Goal</h2>
-<p>Bring the enemy from ${START_HP} HP to 0.</p>
+<p>Bring the enemy from ${START_HP} HP to 0, or complete your genre’s objective (below).</p>
 <h2>Turns</h2>
 <ul>
   <li>The first player starts with ${OPENING_HAND[0]} cards, the second with ${OPENING_HAND[1]}. Before the first turn, both players may swap any of their opening cards for new ones, once (the cards swapped away go back into the deck). Draw a card at the start of each of your turns (except the very first turn of the game).</li>
@@ -377,11 +378,14 @@ ${data.styles.length ? `<div><h2>By play style</h2>
 <h2>Quick cards</h2>
 <p>Quick spells can be played on your turn like normal, or from your hand when an enemy monster attacks, paid for with Bandwidth you left unspent on your own turn. If the response removes, hides or suppresses the attacker or its target, the attack fizzles.</p>
 <h2>Decks</h2>
-<p>A deck is 40 cards from one genre's pool, at most 2 copies of each. Every genre comes with three <a href="/decks">ready-made decks</a>, the first of them free.</p>
+<p>A deck is 40 cards from one genre's pool, at most 2 copies of each. Every genre comes with four <a href="/decks">ready-made decks</a>, the first of them free.</p>
+<h2>Objectives</h2>
+<p>Every genre also has its own way to win. A card starts the objective, a tracker on your hero shows how far along it is, and completing it wins the match on the spot. Each genre’s Solitaire deck is built to play for it.</p>
+<dl class="glossary">${Object.values(OBJECTIVES).map(o => `<dt>${esc(o.name)} <small>(${esc(DECKS.find(d => d.id === o.deck).name)})</small></dt><dd>${esc(o.text)}</dd>`).join('')}</dl>
 <h2>Keywords</h2>
 <dl class="glossary">${kw.map(k => `<dt>${esc(k.name)}</dt><dd>${esc(k.text)}</dd>`).join('')}</dl>
 <h2>Other terms</h2>
-<dl class="glossary">${Object.entries(TERMS).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+<dl class="glossary">${Object.entries(TERMS).filter(([k]) => !OBJECTIVE_NAMES.has(k)).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
 <h2>House Rules</h2>
 <p>The <a href="${deckUrl(DECKS.find(d => d.id === 'CardGame'))}">Card Game</a> deck can change the rules for both players for a few turns:</p>
 <dl class="glossary">${Object.values(RULES).map(r => `<dt>${esc(r.name)}</dt><dd>${esc(r.text)}</dd>`).join('')}</dl>

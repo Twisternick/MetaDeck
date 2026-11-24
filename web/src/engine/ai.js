@@ -9,9 +9,9 @@
 
 import {
   legalActions, applyAction, cloneState, decisionPlayer, monsters, getAttack, getHealth,
-  hasKeyword, defOf, effectiveCost, handAttack,
+  hasKeyword, defOf, effectiveCost, handAttack, objectiveProgress,
 } from './game.js';
-import { PAUPER_MAX_COST } from './constants.js';
+import { PAUPER_MAX_COST, OBJECTIVES } from './constants.js';
 
 // Bandwidth left unspent at end of turn is wasted, so spending it is worth a little on its own.
 // This is what makes the AI cycle card-neutral spells (Draw 1, Copy Card) instead of passing.
@@ -53,16 +53,27 @@ const lifeValue = hp => (hp <= 0 ? -1000 : hp * 0.8 - Math.max(0, 12 - hp) * 0.7
 //   Control  a clear enemy board and its own life: trades and sweeps, rarely races
 //   Combo    cards in hand: digs for its pieces and keeps the hand full
 //   Ramp     Bandwidth: spends early turns growing it, and stays alive for the big cards
+//   Solitaire its own objective (OBJECTIVES): starts it and pushes it, and races the enemy's life little
 //   Midrange the balance in between (the weights the AI always had)
-// Weights: own / enemy life, own / enemy board, own / enemy hand, Bandwidth, and the penalty for an enemy
-// board that could kill next turn.
+// Weights: own / enemy life, own / enemy board, own / enemy hand, Bandwidth, the penalty for an enemy
+// board that could kill next turn, and own / enemy objective progress.
 export const STYLE_WEIGHTS = {
-  Midrange: { myLife: 1, theirLife: 1, myBoard: 1, theirBoard: 1.05, myHand: 1.4, theirHand: 1, bw: 1.2, lethal: 30 },
-  Aggro: { myLife: 0.9, theirLife: 1.25, myBoard: 1, theirBoard: 0.95, myHand: 1.1, theirHand: 0.8, bw: 1, lethal: 28 },
-  Control: { myLife: 1.3, theirLife: 0.6, myBoard: 0.9, theirBoard: 1.5, myHand: 1.7, theirHand: 1.2, bw: 1.2, lethal: 45 },
-  Combo: { myLife: 1.1, theirLife: 0.9, myBoard: 1, theirBoard: 1.1, myHand: 2, theirHand: 0.8, bw: 1.3, lethal: 35 },
-  Ramp: { myLife: 1.2, theirLife: 0.8, myBoard: 1, theirBoard: 1.3, myHand: 1.5, theirHand: 1, bw: 2.2, lethal: 40 },
+  Midrange: { myLife: 1, theirLife: 1, myBoard: 1, theirBoard: 1.05, myHand: 1.4, theirHand: 1, bw: 1.2, lethal: 30, myGoal: 1, theirGoal: 1 },
+  Aggro: { myLife: 0.9, theirLife: 1.25, myBoard: 1, theirBoard: 0.95, myHand: 1.1, theirHand: 0.8, bw: 1, lethal: 28, myGoal: 1, theirGoal: 0.8 },
+  Control: { myLife: 1.3, theirLife: 0.6, myBoard: 0.9, theirBoard: 1.5, myHand: 1.7, theirHand: 1.2, bw: 1.2, lethal: 45, myGoal: 1, theirGoal: 1.3 },
+  Combo: { myLife: 1.1, theirLife: 0.9, myBoard: 1, theirBoard: 1.1, myHand: 2, theirHand: 0.8, bw: 1.3, lethal: 35, myGoal: 1, theirGoal: 1 },
+  Ramp: { myLife: 1.2, theirLife: 0.8, myBoard: 1, theirBoard: 1.3, myHand: 1.5, theirHand: 1, bw: 2.2, lethal: 40, myGoal: 1, theirGoal: 1 },
+  Solitaire: { myLife: 1.2, theirLife: 0.5, myBoard: 1, theirBoard: 1.1, myHand: 1.6, theirHand: 0.8, bw: 1.2, lethal: 40, myGoal: 2.5, theirGoal: 1 },
 };
+
+// An objective in play, worth more the nearer it is to done (a done one has already won the game).
+const GOAL_VALUE = 24;
+function goalValue(state, pid) {
+  const o = state.players[pid].objective;
+  if (!o) return 0;
+  const frac = Math.min(1, objectiveProgress(state, pid) / OBJECTIVES[o.id].goal);
+  return 2 + GOAL_VALUE * frac ** 1.5;
+}
 
 export function evaluate(state, pid) {
   if (state.over) return state.winner === pid ? 1e6 : state.winner === 'draw' ? -5e5 : -1e6;
@@ -78,6 +89,7 @@ export function evaluate(state, pid) {
   // Threat: how much the enemy board could hit us for next turn.
   const threat = monsters(state, 1 - pid).reduce((t, m) => t + (hasKeyword(m, 'Structure') ? 0 : getAttack(state, m)), 0);
   if (threat >= me.hp) s -= w.lethal;
+  s += goalValue(state, pid) * w.myGoal - goalValue(state, 1 - pid) * w.theirGoal;
   return s + rulesValue(state, me, them);
 }
 
@@ -185,7 +197,8 @@ export function chooseAction(state, { difficulty = 'normal' } = {}) {
 
 // The opening mulligan: send back what can't be played in the first few turns, the way a player hunts
 // for a curve. Aggro keeps cards costing up to 2, everyone else up to 3, and of the dearest of those
-// only one, unless the hand already has something cheaper to play first. (Easy keeps whatever it's dealt.)
+// only one, unless the hand already has something cheaper to play first. A card that starts an objective
+// is always kept. (Easy keeps whatever it's dealt.)
 export function chooseMulligan(state, pid) {
   const hand = state.players[pid].hand;
   const cost = c => effectiveCost(state, c);
@@ -193,6 +206,7 @@ export function chooseMulligan(state, pid) {
   const hasEarly = hand.some(c => cost(c) < keepUpTo);
   let threes = 0;
   return hand.filter(c => {
+    if (defOf(c).effects.some(e => e.effectType === 'StartObjective')) return false;
     if (cost(c) < keepUpTo) return false;
     if (cost(c) === keepUpTo && (hasEarly || threes++ === 0)) return false;
     return true;

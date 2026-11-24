@@ -23,7 +23,7 @@ for (const t of TOKENS) CARDS[t.cardId] = { ...t, archetypes: ['Token'], deckId:
 
 export const getDeck = id => DECKS.find(d => d.id === id);
 
-// The archetype's pool: every card in it, once (each archetype has exactly 40).
+// The archetype's pool: every card in it, once (40 each; Card Game has 41, with OP Card).
 export const deckList = id => getDeck(id).cards.map(c => c.cardId);
 
 // Deck building rules: a deck is DECK_SIZE cards from one archetype's pool, at most MAX_COPIES of each.
@@ -58,13 +58,16 @@ export const starterDecks = archetypeId => (STARTERS[archetypeId] ?? []).map((s,
 });
 
 // The play style a deck list is built for, which the AI plays it by (engine/ai.js): a starter's own style,
-// or for any other list a guess from its curve (low is Aggro, high is Control, the rest Midrange).
+// or for any other list a guess: Solitaire if it runs two copies of an objective starter, otherwise from its curve (low
+// is Aggro, high is Control, the rest Midrange).
 const listKey = cards => [...cards].sort().join();
 let starterStyles = null; // list key -> style, built on first use
 export function deckStyle(archetypeId, cards) {
   starterStyles ??= new Map(DECKS.flatMap(d => starterDecks(d.id).map(s => [`${d.id}|${listKey(s.cards)}`, s.style])));
   const known = starterStyles.get(`${archetypeId}|${listKey(cards)}`);
   if (known) return known;
+  const startsObjective = id => CARDS[id]?.effects.some(e => e.effectType === 'StartObjective');
+  if ([...countCards(cards)].some(([id, n]) => n >= 2 && startsObjective(id))) return 'Solitaire';
   const avg = cards.reduce((t, id) => t + (CARDS[id]?.cost ?? 0), 0) / Math.max(1, cards.length);
   return avg <= 2.6 ? 'Aggro' : avg >= 3.4 ? 'Control' : 'Midrange';
 }

@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'RPG',
@@ -47,5 +47,12 @@ export default {
     S('RPG_S09_LootDrop', 'Loot Drop', 5, [fx('Draw', 3)]),
     S('RPG_S12_Fireball', 'Fireball', 4, [fx('DealDamage', 5, 'EnemyCharacter')], NEW),
     S('RPG_S10_FinalBossRaid', 'Final Boss Raid', 6, [fx('DealDamage', 3, 'AllEnemyMonsters'), fx('GainXP', 1, 'AllFriendlyMonsters')]),
+
+    // Solitaire: Max Level. Pour XP into one hero until it hits Level 4.
+    S('RPG_W01_EpicQuest', 'Epic Quest', 1, [fx('StartObjective', 0, 'None', { objective: 'MaxLevel' }), fx('GainXP', 1, 'FriendlyMonster')], EPIC),
+    M('RPG_W02_ChosenOne', 'Chosen One', 2, 2, 4, ['XP'], [fx('StartObjective', 0, 'None', { objective: 'MaxLevel' }), fx('GainXP', 1, 'Self')], RARE),
+    S('RPG_W03_Grindstone', 'Grindstone', 2, [fx('GainXP', 3, 'FriendlyMonster')], RARE),
+    M('RPG_W04_OldMentor', 'Old Mentor', 3, 1, 4, ['Guard'], [fx('GainXP', 1, 'RandomOtherFriendlyMonster', { trigger: 'turnEnd' })], RARE),
+    S('RPG_W05_DoubleXPWeekend', 'Double XP Weekend', 3, [fx('GainXP', 2, 'AllFriendlyMonsters')], RARE),
   ],
 };

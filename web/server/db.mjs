@@ -144,7 +144,8 @@ export function transaction(db, fn) {
 }
 
 // Record a finished match. `players` are account keys (null for a guest or the AI), `winner` 0, 1 or
-// null for a draw, `ending` how it ended: 'hero' (a hero fell), 'left', 'disconnected' or 'inactive'.
+// null for a draw, `ending` how it ended: 'hero' (a hero fell), an objective id (engine/constants.js
+// OBJECTIVES: the winner completed it), 'left', 'disconnected' or 'inactive'.
 // A ranked match also has `stars`: each seat's rank change. `styles` is each deck's play style (Aggro,
 // Control, ...). Returns the match's id.
 export function logMatch(db, { kind, players, decks, styles = [null, null], winner, turns, seconds = null, ending = 'hero', at = new Date(), rated = false, stars = [null, null] }) {
@@ -161,7 +162,6 @@ export function logCards(db, { match, seat, kind, deck, style = null, first, sco
     .run(match, seat, at.toISOString(), kind, deck, style, first ? 1 : 0, score, JSON.stringify(cards));
 }
 
-// Copy the live database to <dir>/metadeck-YYYY-MM-DD.db (a consistent snapshot, safe while the server
 // Record a match's replay (engine/replay.js) for a match logMatch recorded. `rules` is server/replays.mjs
 // RULES: the fingerprints of the card data and rules code, plus the card data itself, kept once per version.
 export function logReplay(db, { match, replay, rules, at = new Date() }) {
@@ -180,6 +180,7 @@ export function loadReplay(db, match) {
   return { match: row.match, at: row.at, cards: row.cards, engine: row.engine, replay: JSON.parse(row.data), cardSet: set ? JSON.parse(set.cards) : null };
 }
 
+// Copy the live database to <dir>/metadeck-YYYY-MM-DD.db (a consistent snapshot, safe while the server
 // runs) and delete copies older than `keepDays`. Returns the new file's path, or null if today's exists.
 export function backup(db, dir, { keepDays = 14, now = new Date(), force = false } = {}) {
   fs.mkdirSync(dir, { recursive: true });

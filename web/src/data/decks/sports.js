@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Sports',
@@ -47,5 +47,12 @@ export default {
     S('SPO_S09_OvertimePush', 'Overtime Push', 5, [fx('Buff', 2, 'AllFriendlyMonsters')]),
     S('SPO_S15_FullCourtPress', 'Full-Court Press', 5, [fx('SummonToken', 2, 'None', { token: 'token_benchwarmer' }), fx('GrantKeywordThisTurn', 0, 'AllFriendlyMonsters', { keyword: 'Rush' }), fx('DealDamage', 2, 'AllEnemyMonsters', { cond: 'HealthLessThanOpponent' })], NEW),
     S('SPO_S12_RedCard', 'Red Card', 5, [fx('Destroy', 0, 'EnemyMonster')], NEW),
+
+    // Solitaire: Championship. Get past the defense and score six goals.
+    S('SPO_W01_Kickoff', 'Kickoff', 1, [fx('StartObjective', 0, 'None', { objective: 'Championship' }), fx('SummonToken', 1, 'None', { token: 'token_benchwarmer' })], EPIC),
+    M('SPO_W02_BreakawayStriker', 'Breakaway Striker', 2, 2, 2, ['Rush'], [], RARE),
+    S('SPO_W03_OpenNet', 'Open Net', 2, [fx('GrantKeywordThisTurn', 0, 'AllFriendlyMonsters', { keyword: 'DoubleJump' }), fx('Draw', 1)], RARE),
+    S('SPO_W04_PenaltyKick', 'Penalty Kick', 2, [fx('Advance', 1, 'None', { objective: 'Championship' }), fx('DealDamage', 1, 'EnemyPlayer')], RARE),
+    M('SPO_W05_StarWinger', 'Star Winger', 4, 3, 3, ['Rush', 'DoubleJump'], [], RARE),
   ],
 };

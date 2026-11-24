@@ -94,7 +94,7 @@ test('every genre and every starter list has a written guide that names only its
       assert.match(html, new RegExp(`<article class="list" id="${slug({ name: s.name })}">`), s.name);
       assert.ok(html.includes(`<code>${encodeDeck(deck.id, s.cards)}</code>`), `${s.name} deck code`);
     }
-    assert.doesNotMatch(html, /\[[MS]\d+\]/, `${deck.name}: every card code is replaced by its name`);
+    assert.doesNotMatch(html, /\[[MSW]\d+\]/, `${deck.name}: every card code is replaced by its name`);
   }
   const fps = pages.render('/decks/fps').html;
   assert.match(fps, /<a class="card-ref" href="#FPS_M26_SpecOpsInfiltrator">Spec Ops Infiltrator<\/a>/);
@@ -188,14 +188,14 @@ test('a report over every starter list ranks the lists, and each deck page shows
   assert.match(html, /Tier 3[\s\S]*Blitz Squad/);
   assert.match(html, /href="\/decks\/sports#team-spirit"/);
   assert.match(html, /By play style[\s\S]*Ramp[\s\S]*55\.5%/);
-  assert.match(html, /30 starter decks/);
+  assert.match(html, /40 starter decks/);
   assert.match(html, /1,000 games per matchup/);
   assert.doesNotMatch(html, /secret note|Snowbally|noindex/);
   const sports = pages.render('/decks/sports').html;
   assert.match(sports, /Team Spirit<\/b><\/a> <span class="tag">Tier 1<\/span> 60\.9% win rate/);
   assert.match(sports, /id="team-spirit">[\s\S]*?<a href="\/meta">Tier 1<\/a>, 60\.9% win rate/);
   const data = parseReport(variantReport());
-  assert.equal(data.variants.length, 30);
+  assert.equal(data.variants.length, 40);
   assert.equal(data.matchups['Team Spirit']['Blitz Squad'], '72%');
   assert.equal(data.decks.length, DECKS.length);
 }));

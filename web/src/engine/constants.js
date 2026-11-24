@@ -78,6 +78,59 @@ export const RULES = {
   BalancePatch: { name: 'Balance Patch', text: 'At the start of each turn, the strongest monster gets -1 Attack and the weakest gets +1 Attack.' },
   HandSize: { name: 'Hand Size Errata', text: `Hands hold up to ${RULE_HAND} cards. Monsters have +1 Attack while their owner holds more cards than the opponent.` },
 };
+// Objectives: each genre's own way to win, outside bringing the enemy to 0 HP (its Solitaire starter
+// plays for it). A card starts one for its player (effect StartObjective); the hero panel tracks it, and
+// reaching `goal` wins the match. game.js counts the progress: `on` is what adds to it (kill: one of your
+// monsters destroys an enemy by attacking; face: one of your monsters hits the enemy player; nitro: per
+// Nitro gained; citizen / district: per Citizen or District you summon; turnStart: each of your turns),
+// and `measure` is progress read off the board instead (level: your highest-level monster; hits: cards
+// played plus attacks made this turn; board: your monsters at the start of your turn; foundation: cards
+// played in cost order). Cards add to it directly with Advance. `unit` is [one, many] of what's counted;
+// `needs` is a monster the objective starts over without.
+export const OBJECTIVES = {
+  SearchAndDestroy: {
+    name: 'Search and Destroy', deck: 'FPS', goal: 2, unit: ['tick', 'ticks'], needs: 'token_bomb',
+    text: 'Your Bomb ticks at the start of each of your turns. On its 2nd tick it goes off and you win. If you have no Bomb on the board the count starts over, and a Silenced Bomb stops ticking.',
+  },
+  SurviveTheNight: {
+    name: 'Survive the Night', deck: 'Horror', goal: 6, unit: ['hour', 'hours'], on: { turnStart: 1 },
+    text: 'The clock strikes another hour at the start of each of your turns. Live to see 6 hours and dawn breaks: you win.',
+  },
+  CoinRush: {
+    name: 'Coin Rush', deck: 'Platformer', goal: 10, unit: ['Coin', 'Coins'], on: { kill: 1, face: 1 },
+    text: 'Collect 10 Coins to win. Your monsters collect one each time they destroy an enemy monster by attacking it or hit the enemy player.',
+  },
+  MaxLevel: {
+    name: 'Max Level', deck: 'RPG', goal: 4, unit: ['level', 'levels'], measure: 'level',
+    text: `Get one of your monsters to Level 4 (${3 * LEVEL_UP_XP} XP) and you win. If it dies, its levels go with it.`,
+  },
+  FinalLap: {
+    name: 'Final Lap', deck: 'Racing', goal: 12, unit: ['Nitro', 'Nitro'], on: { nitro: 1 },
+    text: "Gain 12 Nitro from now on (3 laps of 4) and you cross the finish line: you win. Spending Nitro doesn't lose distance.",
+  },
+  UltraCombo: {
+    name: 'Ultra Combo', deck: 'Fighting', goal: 8, unit: ['hit', 'hits'], measure: 'hits',
+    text: 'Land an 8-hit combo to win: every card you play and every attack you make in one of your turns is a hit. The count starts over each turn.',
+  },
+  Championship: {
+    name: 'Championship', deck: 'Sports', goal: 6, unit: ['goal', 'goals'], on: { face: 1 },
+    text: 'Score 6 goals to win the title. Each time one of your monsters hits the enemy player, it scores.',
+  },
+  WorldConquest: {
+    name: 'World Conquest', deck: 'Strategy', goal: 4, unit: ['territory', 'territories'], measure: 'board',
+    text: 'Start your turn with 4 or more monsters on your board and the world is yours: you win.',
+  },
+  Metropolis: {
+    name: 'Metropolis', deck: 'CityBuilder', goal: 15, unit: ['Population', 'Population'], on: { citizen: 1, district: 2 },
+    text: 'Reach 15 Population to win. Each Citizen you summon adds 1 and each District adds 2.',
+  },
+  Solitaire: {
+    name: 'Solitaire', deck: 'CardGame', goal: 6, unit: ['card', 'cards'], measure: 'foundation',
+    text: "Build the foundation from Ace to 6: play cards whose cost (what you pay) is 1, then 2, then 3, up to 6, in that order. Cards in between don't break it. Finish it and you win.",
+  },
+};
+for (const o of Object.values(OBJECTIVES)) TERMS[o.name] = o.text;
+
 // Keywords that only do something as the monster is played; Errata Week never picks these.
 export const ON_PLAY_KEYWORDS = new Set(['Populate', 'JudgeCall', 'Copy']);
 

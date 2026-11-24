@@ -1,10 +1,12 @@
-// Starter decks: three per archetype, each a complete 40-card list built around one play style. `two`
+// Starter decks: four per archetype, each a complete 40-card list built around one play style. `two`
 // is the 15 cards that make the plan (two copies each) and `one` the 10 that support it (one copy), so
 // every starter is 15 × 2 + 10 = 40 cards and leaves out the 15 of its pool that don't fit.
 // Cards are named by their code, the middle part of the cardId ('M01' for 'RPG_M01_LevelOneAdventurer').
 // `style` is the variant's play style, one of STYLES. The Balance lab groups variants by it.
 // Shape by style: Aggro curves low (average about 2.5) with few cards above 4; Control and Ramp run
 // their removal, Guards or Bandwidth early and real finishers late; Midrange and Combo sit between.
+// The fourth starter of each archetype is its Solitaire list: it plays for its genre's objective
+// (OBJECTIVES in engine/constants.js) and runs both copies of the cards made for it (codes W01-W05).
 
 export const STYLES = {
   Aggro: 'Cheap, fast monsters that race for the enemy face.',
@@ -12,6 +14,7 @@ export const STYLES = {
   Control: 'Guards, removal and sweepers that outlast the opponent.',
   Combo: 'Engines and draw that build to one big turn or a snowballing board.',
   Ramp: 'Extra Bandwidth early to land the biggest cards first.',
+  Solitaire: 'Plays its own game: starts its genre’s objective and races to complete it instead of the enemy’s HP.',
 };
 
 export const STARTERS = {
@@ -25,6 +28,9 @@ export const STARTERS = {
     { name: 'Drone Network', style: 'Midrange', blurb: 'Drones scout and draw, medics and officers buff the squad that follows.',
       two: ['M21', 'M17', 'M30', 'M06', 'M03', 'M19', 'S05', 'M12', 'M11', 'S15', 'M27', 'M28', 'M22', 'M16', 'M18'],
       one: ['M02', 'M07', 'S04', 'S06', 'S03', 'M23', 'S10', 'S13', 'M08', 'S11'] },
+    { name: 'Bomb Squad', style: 'Solitaire', blurb: 'Plant the Bomb behind a wall of Guards and keep it alive for two turns.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M07', 'M24', 'M16', 'M27', 'M23', 'S07', 'S03', 'S04', 'M08', 'S13'],
+      one: ['M19', 'S12', 'S05', 'M11', 'M12', 'S09', 'M13', 'S10', 'M20', 'M22'] },
   ],
   Horror: [
     { name: 'Fright Night', style: 'Aggro', blurb: 'Fear shrinks every blocker before your monsters hit it.',
@@ -36,6 +42,9 @@ export const STARTERS = {
     { name: 'Last Survivor', style: 'Control', blurb: 'Barricade, heal up and sweep the board until dawn.',
       two: ['M23', 'S02', 'M12', 'M07', 'M05', 'S04', 'S08', 'S06', 'M08', 'M11', 'M22', 'S12', 'S15', 'S10', 'M14'],
       one: ['S01', 'S03', 'M09', 'M21', 'S09', 'S13', 'M01', 'M24', 'M18', 'M15'] },
+    { name: 'Until Dawn', style: 'Solitaire', blurb: 'Start the clock at Midnight, then barricade and heal until the sun comes up.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M07', 'M11', 'M22', 'S01', 'S08', 'S04', 'S02', 'S13', 'M05', 'S12'],
+      one: ['S15', 'S10', 'M01', 'M21', 'S06', 'M09', 'M14', 'M15', 'S03', 'M12'] },
   ],
   Platformer: [
     { name: 'Speedrun', style: 'Aggro', blurb: 'Rush and Double Jump straight past Guards to the enemy face.',
@@ -47,6 +56,9 @@ export const STARTERS = {
     { name: 'Warp Zone', style: 'Control', blurb: 'Bounce threats away, stomp the rest and draw into the boss.',
       two: ['M16', 'M05', 'S14', 'M07', 'S12', 'S05', 'M09', 'M22', 'S15', 'M12', 'S06', 'M13', 'M25', 'S13', 'M03'],
       one: ['M02', 'S02', 'S08', 'S04', 'S10', 'M15', 'M08', 'S09', 'M23', 'M14'] },
+    { name: 'Coin Hunt', style: 'Solitaire', blurb: 'Jump over the Guards and stomp everything for Coins until you have ten.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M01', 'M03', 'M04', 'M08', 'M21', 'S07', 'S14', 'M10', 'S01', 'M11'],
+      one: ['M19', 'M23', 'M24', 'M17', 'S12', 'S05', 'S13', 'M20', 'S08', 'M06'] },
   ],
   RPG: [
     { name: 'Adventuring Party', style: 'Midrange', blurb: 'Cheap heroes gain XP in every fight and Level Up into legends.',
@@ -58,6 +70,9 @@ export const STARTERS = {
     { name: 'Arcane Academy', style: 'Ramp', blurb: 'Ramp with Mana Burst, hold the front with Guards, burn with spells, end with a dragon.',
       two: ['S02', 'S07', 'S14', 'M04', 'M03', 'M08', 'S04', 'M10', 'S12', 'M12', 'S09', 'M25', 'S03', 'S13', 'M19'],
       one: ['M18', 'M15', 'S10', 'M07', 'M16', 'S11', 'M21', 'M23', 'M14', 'M24'] },
+    { name: 'Hero’s Journey', style: 'Solitaire', blurb: 'Pick one hero, shield it, and pour XP into it until it reaches Level 4.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M01', 'M05', 'M07', 'M06', 'S01', 'S13', 'S03', 'M23', 'S11', 'S06'],
+      one: ['M04', 'M12', 'M24', 'S15', 'M14', 'M11', 'S14', 'M03', 'S05', 'S02'] },
   ],
   Racing: [
     { name: 'Drag Strip', style: 'Aggro', blurb: 'Rush monsters and speed boosts for a fast finish.',
@@ -69,6 +84,9 @@ export const STARTERS = {
     { name: 'Pit Crew', style: 'Midrange', blurb: 'Tune up sturdy cars, keep them on the road and win the long race.',
       two: ['M02', 'M20', 'S04', 'S05', 'M13', 'M03', 'M11', 'S12', 'S06', 'M08', 'M23', 'M17', 'M24', 'M09', 'M18'],
       one: ['M19', 'S02', 'M04', 'S11', 'M06', 'M07', 'M15', 'S08', 'S15', 'M10'] },
+    { name: 'Endurance Race', style: 'Solitaire', blurb: 'Wave the Green Flag and bank Nitro from every card until the last lap is done.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M04', 'M11', 'M13', 'M19', 'M21', 'S03', 'S11', 'M23', 'S02', 'M09'],
+      one: ['M06', 'M18', 'S01', 'S14', 'M15', 'M08', 'S06', 'S13', 'M24', 'S05'] },
   ],
   Fighting: [
     { name: 'Combo Rush', style: 'Combo', blurb: 'Chain cheap cards in one turn to power up every Combo.',
@@ -80,6 +98,9 @@ export const STARTERS = {
     { name: 'Final Round', style: 'Midrange', blurb: 'Survive the early rounds, then finish with face damage.',
       two: ['S04', 'M03', 'M04', 'M20', 'S12', 'M06', 'M14', 'M15', 'M23', 'S11', 'S16', 'S10', 'M17', 'M24', 'M10'],
       one: ['S14', 'S01', 'S03', 'M12', 'S05', 'S06', 'M16', 'M22', 'M07', 'M09'] },
+    { name: 'Infinite Combo', style: 'Solitaire', blurb: 'Fill the Ultra Meter with free cards and Assists, then land eight hits in one turn.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'S14', 'S04', 'S03', 'M11', 'M18', 'M01', 'M02', 'S01', 'M16', 'S06'],
+      one: ['M13', 'M08', 'S02', 'S15', 'M20', 'S12', 'M05', 'S09', 'M09', 'S16'] },
   ],
   Sports: [
     { name: 'Fast Break', style: 'Aggro', blurb: 'Momentum strikers score quickly once the first attack lands.',
@@ -91,6 +112,9 @@ export const STARTERS = {
     { name: 'Team Spirit', style: 'Midrange', blurb: 'Go wide with teammates and buff the whole roster.',
       two: ['M01', 'M03', 'M16', 'M20', 'M18', 'S13', 'M06', 'S04', 'M22', 'M23', 'S11', 'M02', 'M17', 'S03', 'S06'],
       one: ['M09', 'S15', 'M15', 'M05', 'S09', 'M11', 'M10', 'M24', 'M12', 'S12'] },
+    { name: 'Golden Boot', style: 'Solitaire', blurb: 'Kick off, slip past the defense with Rush and Double Jump, and score six goals.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M01', 'M05', 'M09', 'S01', 'S05', 'M11', 'M16', 'M22', 'M02', 'S13'],
+      one: ['M25', 'M18', 'M03', 'M20', 'S04', 'S03', 'S02', 'M06', 'S11', 'S15'] },
   ],
   Strategy: [
     { name: 'Fortress', style: 'Control', blurb: 'Walls and artillery that never attack but grind everything down.',
@@ -102,6 +126,9 @@ export const STARTERS = {
     { name: 'Blitzkrieg', style: 'Aggro', blurb: 'Scouts and cavalry strike before the enemy can dig in.',
       two: ['M01', 'M19', 'S01', 'M04', 'M05', 'M20', 'M08', 'M09', 'M10', 'M22', 'S06', 'M12', 'S08', 'S13', 'M18'],
       one: ['M02', 'S02', 'M03', 'S07', 'M06', 'M13', 'S12', 'M14', 'M25', 'S10'] },
+    { name: 'Grand Conquest', style: 'Solitaire', blurb: 'Put four monsters on the board, Fortify them, and hold them until your next turn.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M02', 'M19', 'M03', 'M07', 'S03', 'S06', 'M11', 'S14', 'S05', 'S07'],
+      one: ['M01', 'M05', 'M21', 'M16', 'S10', 'M15', 'S12', 'S02', 'M24', 'M12'] },
   ],
   CityBuilder: [
     { name: 'Boomtown', style: 'Midrange', blurb: 'Citizens everywhere: flood the board with tokens, then buff them all.',
@@ -113,6 +140,9 @@ export const STARTERS = {
     { name: 'Skyline', style: 'Ramp', blurb: 'Districts and skyscrapers: expand early, build tall and wall up.',
       two: ['M01', 'S02', 'S03', 'M03', 'M06', 'M20', 'M07', 'S07', 'M11', 'M22', 'S12', 'M14', 'M24', 'M25', 'S13'],
       one: ['M05', 'S10', 'M08', 'M10', 'S08', 'M13', 'S15', 'M17', 'S09', 'M15'] },
+    { name: 'Population Boom', style: 'Solitaire', blurb: 'Sign the City Charter and grow the Population to 15 with Citizens and Districts.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M16', 'M19', 'M04', 'M09', 'M21', 'S03', 'S11', 'M12', 'M20', 'S13'],
+      one: ['M15', 'S10', 'M01', 'M06', 'S07', 'S06', 'M11', 'M18', 'S01', 'M22'] },
   ],
   CardGame: [
     { name: 'Topdeck Tempo', style: 'Combo', blurb: 'Draw, draw, draw: every card drawn grows your Topdeckers.',
@@ -124,5 +154,8 @@ export const STARTERS = {
     { name: 'Banlist Control', style: 'Control', blurb: 'Rules Lawyers, House Rules and Board Wipe keep the table clean.',
       two: ['M04', 'M06', 'S04', 'S05', 'S06', 'S07', 'S13', 'M09', 'M17', 'S09', 'M18', 'S12', 'S15', 'M24', 'M03'],
       one: ['S10', 'M25', 'S08', 'S11', 'S14', 'M12', 'M13', 'M14', 'M23', 'M15'] },
+    { name: 'Patience', style: 'Solitaire', blurb: 'Deal the Tableau, then play a 1, a 2, a 3 and on up to a 6, in order.',
+      two: ['W01', 'W02', 'W03', 'W04', 'W05', 'M01', 'M02', 'M03', 'M05', 'S10', 'S07', 'S03', 'M12', 'M14', 'M08'],
+      one: ['S01', 'M24', 'S08', 'M10', 'M19', 'M09', 'M16', 'M11', 'S11', 'M23'] },
   ],
 };

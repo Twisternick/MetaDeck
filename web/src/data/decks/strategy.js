@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Strategy',
@@ -50,5 +50,12 @@ export default {
     S('STR_S12_ScorchedEarth', 'Scorched Earth', 4, [fx('DealDamage', 2, 'AllEnemyMonsters')], NEW),
     S('STR_S15_GrandStrategy', 'Grand Strategy', 4, [fx('GainMaxBandwidth', 1), fx('Draw', 2)], NEW),
     S('STR_S10_TotalWarDoctrine', 'Total War Doctrine', 7, [fx('SummonToken', 2, 'None', { token: 'token_soldier' }), fx('Buff', 2, 'AllFriendlyMonsters')]),
+
+    // Solitaire: World Conquest. Get four monsters down and hold them until your next turn.
+    S('STR_W01_DeclareConquest', 'Declare Conquest', 2, [fx('StartObjective', 0, 'None', { objective: 'WorldConquest' }), fx('SummonToken', 1, 'None', { token: 'token_soldier' })], EPIC),
+    S('STR_W02_Levy', 'Levy', 2, [fx('SummonToken', 2, 'None', { token: 'token_soldier' })], RARE),
+    M('STR_W03_FortifiedCamp', 'Fortified Camp', 3, 0, 5, ['Guard', 'Structure'], [fx('SummonToken', 1, 'None', { token: 'token_soldier' })], RARE),
+    S('STR_W04_HoldTheLine', 'Hold the Line', 2, [fx('GrantKeyword', 0, 'AllFriendlyMonsters', { keyword: 'Fortify' }), fx('Buff', 0, 'AllFriendlyMonsters', { attack: 0, health: 1 })], QUICK_RARE),
+    M('STR_W05_ImperialLegion', 'Imperial Legion', 4, 3, 4, ['Fortify'], [fx('StartObjective', 0, 'None', { objective: 'WorldConquest' }), fx('SummonToken', 2, 'None', { token: 'token_soldier' })], RARE),
   ],
 };

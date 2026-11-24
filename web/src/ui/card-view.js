@@ -37,6 +37,8 @@ function typeLine(def, deck) {
 // `premium` draws a finish the player owns (a cosmetic; it plays the same): true or 'premium' for the
 // animated premium version, 'holo' for the hologram, whose art is projected up out of the card.
 // `printed` and `atk` are a hand card's cost before Tax and its Attack, when Alt Art rewrote them.
+const MANY_KWS = 6;
+
 export function renderCard(def, { cost = def.cost, printed = def.cost, atk = def.baseAttack, classes = '', onclick, attrs = {}, ownerDeckId = null, large = false, premium = false } = {}) {
   const { deck, style } = deckStyle(def, ownerDeckId);
   const holo = premium === 'holo';
@@ -58,7 +60,12 @@ export function renderCard(def, { cost = def.cost, printed = def.cost, atk = def
       h('div', { class: 'card-type' }, typeLine(def, deck))),
     arcName(def.displayName, rarity ?? 'common', holo ? 'holo' : premium ? 'premium' : ''),
     h('div', { class: 'card-body' },
-      def.keywords.length ? h('div', { class: 'card-kws' }, def.keywords.map(k => kwChip(k))) : null,
+      // A card with a pile of keywords (OP Card) can't fit their chips: one chip counts them, its tooltip and
+      // the preview's glossary name them.
+      def.keywords.length > MANY_KWS
+        ? h('div', { class: 'card-kws' }, h('span', { class: 'kw-chip kw-many', tabindex: '0', 'data-tip-title': 'Keywords',
+          'data-tip': def.keywords.map(kwName).join(', ') }, `${def.keywords.length} keywords`))
+        : def.keywords.length ? h('div', { class: 'card-kws' }, def.keywords.map(k => kwChip(k))) : null,
       rulesLines(def).map(line => h('div', { class: 'card-line' }, richText(line))),
     ),
     def.type === 'Monster'

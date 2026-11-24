@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'Horror',
@@ -47,5 +47,12 @@ export default {
     S('HOR_S12_LightsOut', 'Lights Out', 4, [fx('DealDamage', 1, 'AllEnemyMonsters'), fx('GrantKeyword', 0, 'AllFriendlyMonsters', { keyword: 'Fear' })], NEW),
     S('HOR_S15_FinalGirl', 'Final Girl', 5, [fx('Destroy', 0, 'AllDamagedMonsters'), fx('Heal', 4, 'FriendlyPlayer')], NEW),
     S('HOR_S10_NightFalls', 'Night Falls', 5, [fx('DealDamage', 2, 'AllEnemyMonsters'), fx('DealDamage', 3, 'EnemyPlayer')]),
+
+    // Solitaire: Survive the Night. Start the clock, then wall up and heal until dawn.
+    S('HOR_W01_Midnight', 'Midnight', 1, [fx('StartObjective', 0, 'None', { objective: 'SurviveTheNight' }), fx('Draw', 1)], EPIC),
+    S('HOR_W02_BoardUp', 'Board Up', 2, [fx('SummonToken', 1, 'None', { token: 'token_barricade' }), fx('Draw', 1)], RARE),
+    M('HOR_W03_GrandfatherClock', 'Grandfather Clock', 4, 0, 7, ['Guard', 'Structure'], [fx('Advance', 1, 'None', { objective: 'SurviveTheNight' })], RARE),
+    S('HOR_W04_HideInTheCloset', 'Hide in the Closet', 2, [fx('Heal', 4, 'FriendlyPlayer'), fx('DebuffAttack', 2, 'EnemyMonster')], QUICK_RARE),
+    S('HOR_W05_FirstLight', 'First Light', 4, [fx('Advance', 1, 'None', { objective: 'SurviveTheNight' }), fx('Heal', 5, 'FriendlyPlayer')], RARE),
   ],
 };

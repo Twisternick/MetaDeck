@@ -132,7 +132,7 @@ export function season(root, { onBack, nav }) {
     const p = profile();
     return h('section', { class: 'levels rise', style: { '--i': 2 } },
       h('h2', null, 'Archetype levels'),
-      h('p', { class: 'muted' }, `Every game with an archetype gives it XP (3 for a win, 1 for a loss). Each level gives one of its packs; level ${Object.keys(STARTER_UNLOCKS)[0]} and level ${Object.keys(STARTER_UNLOCKS)[1]} unlock its other starter decks.`),
+      h('p', { class: 'muted' }, `Every game with an archetype gives it XP (3 for a win, 1 for a loss). Each level gives one of its packs; levels ${Object.keys(STARTER_UNLOCKS).join(', ').replace(/, ([^,]*)$/, ' and $1')} unlock its other starter decks.`),
       h('div', { class: 'level-grid' }, DECKS.map((d, i) => {
         const a = archInfo(p, d.id);
         const lv = archLevel(a.xp);

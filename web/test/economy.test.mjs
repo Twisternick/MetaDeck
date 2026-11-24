@@ -14,12 +14,13 @@ const mulberry32 = seed => { const s = { rng: seed }; return () => nextRandom(s)
 
 const at = (s = '2026-11-12T12:00:00') => new Date(s);
 
-test('every archetype has 25 commons, 10 rares, 3 epics and 2 legendaries', () => {
+test('every archetype has 25 commons, 10 rares, 3 epics and 2 legendaries, plus any card that pins its own', () => {
   for (const d of DECKS) {
-    const n = r => d.cards.filter(c => rarityOf(c.cardId) === r).length;
+    const n = r => d.cards.filter(c => !c.rarity && rarityOf(c.cardId) === r).length;
     assert.deepEqual([n('common'), n('rare'), n('epic'), n('legendary')], [25, 10, 3, 2], d.id);
   }
-  assert.equal(Object.keys(CARD_RARITY).length, DECKS.length * 40);
+  assert.equal(rarityOf('CCG_M26_OPCard'), 'legendary');
+  assert.equal(Object.keys(CARD_RARITY).length, DECKS.reduce((n, d) => n + d.cards.length, 0));
 });
 
 test('a new player owns every free starter deck and nothing above Common', () => {

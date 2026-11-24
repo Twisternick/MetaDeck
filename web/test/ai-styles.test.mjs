@@ -39,11 +39,14 @@ test('removing an enemy monster matters most to Control, damage to the enemy her
 test('each side plays by its deck’s style: a starter’s own style, otherwise a guess from the curve', () => {
   for (const d of DECKS) {
     for (const st of starterDecks(d.id)) assert.equal(deckStyle(d.id, st.cards), st.style, st.name);
-    assert.equal(deckStyle(d.id, deckList(d.id)), 'Midrange', `${d.id} pool plays as Midrange, the AI's old weights`);
+    const pool = deckList(d.id).filter(id => !/_W0\d_/.test(id)); // the objective cards are a Solitaire list's
+    assert.equal(deckStyle(d.id, pool), 'Midrange', `${d.id} pool plays as Midrange, the AI's old weights`);
+    const objective = deckList(d.id).find(id => id.includes('_W01_'));
+    assert.equal(deckStyle(d.id, [objective, objective, ...pool.slice(0, 38)]), 'Solitaire', `${d.id}: two copies of its objective card play as Solitaire`);
   }
   const [aggro, control] = [starterDecks('FPS')[0], starterDecks('FPS')[1]];
   const s = createGame({ decks: [aggro.cards, control.cards], deckIds: ['FPS', 'FPS'], seed: 3 });
   assert.deepEqual(s.players.map(p => p.style), ['Aggro', 'Control']);
   assert.deepEqual(Object.keys(STYLE_WEIGHTS).sort(), Object.keys(STYLES).sort(), 'every style has weights');
-  assert.deepEqual(STYLE_WEIGHTS.Midrange, { myLife: 1, theirLife: 1, myBoard: 1, theirBoard: 1.05, myHand: 1.4, theirHand: 1, bw: 1.2, lethal: 30 });
+  assert.deepEqual(STYLE_WEIGHTS.Midrange, { myLife: 1, theirLife: 1, myBoard: 1, theirBoard: 1.05, myHand: 1.4, theirHand: 1, bw: 1.2, lethal: 30, myGoal: 1, theirGoal: 1 });
 });

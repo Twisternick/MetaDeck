@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW, QUICK_NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, QUICK_NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'CardGame',
@@ -31,6 +31,12 @@ export default {
     M('CCG_M15_TournamentWinner', 'Tournament Winner', 6, 6, 6, ['Topdeck'], [fx('Draw', 2)]),
     M('CCG_M24_MythicRare', 'Mythic Rare', 6, 5, 6, ['JudgeCall'], [], NEW),
     M('CCG_M25_HoloChaseDragon', 'Holo Chase Dragon', 7, 6, 6, ['Guard', 'Topdeck'], [], NEW),
+    // Every keyword in the game but Structure, which would stop it attacking. Its stats barely matter: Rush,
+    // Guard, Powered Up, Checkpoint and Fortify make any body a wall, so its price is the 8 HP.
+    M('CCG_M26_OPCard', 'OP Card', 10, 7, 7, ['Rush', 'Guard', 'FirstStrike', 'Counter', 'Stealth', 'Suppression', 'Headshot',
+      'Drone', 'Fear', 'Haunt', 'Devour', 'DoubleJump', 'PoweredUp', 'Checkpoint', 'XP', 'Momentum', 'Clutch', 'Combo', 'Fortify',
+      'Generate', 'District', 'Tax', 'Populate', 'Topdeck', 'JudgeCall', 'Copy', 'Overtake', 'Slipstream', 'Inspire'], [fx('DealDamage', 8, 'FriendlyPlayer')],
+      { ...NEW, rarity: 'legendary' }),
 
     S('CCG_S01_DraftNight', 'Draft Night', 2, [fx('SetRule', 0, 'None', { rule: 'DraftNight' }), fx('Draw', 1)], NEW),
     S('CCG_S02_HandSizeErrata', 'Hand Size Errata', 2, [fx('SetRule', 0, 'None', { rule: 'HandSize' }), fx('Draw', 1)], NEW),
@@ -47,5 +53,12 @@ export default {
     S('CCG_S10_Rotation', 'Rotation', 1, [fx('ExileGraveyards'), fx('Draw', 1)], NEW),
     S('CCG_S12_BanHammer', 'Ban Hammer', 5, [fx('Destroy', 0, 'HighAttackMonsters')], NEW),
     S('CCG_S15_BoardWipe', 'Board Wipe', 5, [fx('DealDamage', 3, 'AllMonsters')], NEW),
+
+    // Solitaire: build the foundation by playing costs 1 to 6 in order.
+    S('CCG_W01_DealTheTableau', 'Deal the Tableau', 1, [fx('StartObjective', 0, 'None', { objective: 'Solitaire' }), fx('Draw', 1)], EPIC),
+    M('CCG_W02_CardSorter', 'Card Sorter', 2, 1, 2, [], [fx('Draw', 1)], RARE),
+    M('CCG_W03_StackBuilder', 'Stack Builder', 3, 2, 4, ['Guard'], [], RARE),
+    S('CCG_W04_Patience', 'Patience', 4, [fx('Draw', 2), fx('Heal', 3, 'FriendlyPlayer')], RARE),
+    M('CCG_W05_KingOfTheStack', 'King of the Stack', 6, 4, 5, ['Guard'], [fx('Draw', 1)], RARE),
   ],
 };

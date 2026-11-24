@@ -1,4 +1,4 @@
-import { M, S, fx, QUICK, NEW } from '../helpers.js';
+import { M, S, fx, QUICK, NEW, EPIC, RARE, QUICK_RARE } from '../helpers.js';
 
 export default {
   id: 'CityBuilder',
@@ -47,5 +47,12 @@ export default {
     S('CTY_S15_CityCurfew', 'City Curfew', 3, [fx('Suppress', 0, 'AllEnemyMonsters')], NEW),
     S('CTY_S09_GoldenAge', 'Golden Age', 5, [fx('Buff', 2, 'AllFriendlyMonsters')]),
     S('CTY_S10_LandmarkConstruction', 'Landmark Construction', 6, [fx('SummonToken', 1, 'None', { token: 'token_landmark' })]),
+
+    // Solitaire: Metropolis. Citizens and Districts grow the Population to 15.
+    S('CTY_W01_CityCharter', 'City Charter', 1, [fx('StartObjective', 0, 'None', { objective: 'Metropolis' }), fx('SummonToken', 1, 'None', { token: 'token_citizen' })], EPIC),
+    M('CTY_W02_Suburb', 'Suburb', 2, 1, 3, ['District'], [fx('StartObjective', 0, 'None', { objective: 'Metropolis' }), fx('SummonToken', 1, 'None', { token: 'token_citizen' })], RARE),
+    S('CTY_W03_BabyBoom', 'Baby Boom', 3, [fx('SummonToken', 3, 'None', { token: 'token_citizen' })], RARE),
+    M('CTY_W04_CommuterRail', 'Commuter Rail', 4, 2, 5, ['District'], [fx('SummonToken', 1, 'None', { token: 'token_citizen', trigger: 'turnStart' })], RARE),
+    S('CTY_W05_GrandCensus', 'Grand Census', 2, [fx('Advance', 2, 'None', { objective: 'Metropolis' }), fx('Draw', 1)], RARE),
   ],
 };
