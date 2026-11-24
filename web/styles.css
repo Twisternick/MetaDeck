@@ -2669,28 +2669,98 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .title-screen {
   position: fixed; inset: 0; z-index: 1; overflow: hidden; cursor: pointer; background: #050713;
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  display: flex; flex-direction: column; align-items: center;
   animation: titleIn 1.1s var(--ease-out) both;
 }
-/* the art covers the screen; on very tall or wide screens a blurred copy fills the bars */
-.title-art { position: absolute; inset: 0; }
-.title-art::before {
-  content: ''; position: absolute; inset: -40px; background: url(assets/img/ui/key-art.webp) center / cover;
-  filter: blur(28px) saturate(1.3) brightness(.55);
+/* the backdrop (ui/bg-title, the menu's scene until it exists) drifts slowly; its ring of light sits behind the logo */
+.title-art {
+  position: absolute; inset: -3%;
+  background: url(assets/img/ui/bg-title.webp) center 62% / cover, url(assets/img/ui/bg-menu.webp) center / cover, #050713;
+  animation: titleDrift 26s ease-in-out infinite alternate; will-change: transform;
 }
-.title-art img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center 40%;
-  animation: titleDrift 24s ease-in-out infinite alternate; will-change: transform;
-  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 45%, #000 62%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 80% at 50% 45%, #000 62%, transparent 100%);
-}
-@media (min-aspect-ratio: 14/9) and (max-aspect-ratio: 2/1) { .title-art img { object-fit: cover; -webkit-mask-image: none; mask-image: none; } }
 .title-screen::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, transparent 55%, rgba(4,5,11,.75) 88%, #04050b 100%), radial-gradient(ellipse at center, transparent 55%, rgba(4,5,11,.55) 100%);
+  background: linear-gradient(180deg, rgba(4,5,11,.35), transparent 22%, transparent 62%, rgba(4,5,11,.8) 90%, #04050b 100%), radial-gradient(ellipse at center, transparent 55%, rgba(4,5,11,.6) 100%);
 }
 @keyframes titleIn { from { opacity: 0; filter: brightness(2.2) blur(6px); } to { opacity: 1; filter: none; } }
-@keyframes titleDrift { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.08) translateY(-1.2%); } }
+@keyframes titleDrift { from { transform: scale(1) translateY(0); } to { transform: scale(1.06) translateY(-1.2%); } }
+
+/* The hero block: the fan of deck cards with the logo over their lower half. Sized as one piece (in cqw)
+   so the fan and the logo keep their places at any screen size. */
+.title-hero {
+  position: relative; z-index: 2; flex: none; margin: auto auto 0; container-type: inline-size;
+  width: min(1120px, calc(100% - 32px), calc((100vh / var(--zoom) - 330px) * 1.9)); aspect-ratio: 1.9;
+}
+.title-fan { position: absolute; inset: 0; perspective: 1400px; }
+.title-card {
+  position: absolute; left: 50%; top: 4cqw; width: 11.5cqw; aspect-ratio: 5 / 7; margin-left: -5.75cqw; z-index: var(--z);
+  transform-origin: 50% 360%; transform: rotate(var(--a));
+  animation: fanDeal 1.15s calc(250ms + var(--i) * 35ms) both, fanBob 6s ease-in-out calc(1.6s + var(--i) * -.6s) infinite;
+}
+/* rise out of the ring stacked, then spread into the fan */
+@keyframes fanDeal {
+  0% { transform: translateY(38cqw) rotate(0deg) scale(.7); opacity: 0; animation-timing-function: var(--ease-out); }
+  45% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; animation-timing-function: var(--ease-spring); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes fanBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -.5cqw; } }
+.title-card-body {
+  position: absolute; inset: 0; border-radius: .6cqw;
+  border: 1.3cqw solid transparent; border-image: var(--tile-frame) 100 / 1.3cqw round;
+  box-shadow: 0 1.6cqw 2.4cqw -.6cqw rgba(0,0,0,.75), 0 0 2.6cqw -.4cqw var(--deck);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .3s var(--ease-spring), box-shadow .3s, filter .3s;
+}
+.title-card-body.tilting { transition: transform .06s linear, box-shadow .3s, filter .3s; }
+.title-card-art { position: absolute; inset: 0; border-radius: 0; }
+.title-card-art .art-emblem { font-size: 4cqw; }
+/* the deck's name on a shade across the foot of the card, and a foil sheen that sweeps the fan in turn */
+.title-card-body::before {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--deck) 30%, rgba(4,5,11,.92)) 100%);
+}
+.title-card-body::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: overlay;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,250,225,.75) 50%, transparent 65%) -200% 0 / 250% 100% no-repeat;
+  animation: fanSheen 7s ease-in-out calc(2.2s + var(--i) * .16s) infinite;
+}
+@keyframes fanSheen { 0%, 70% { background-position: 200% 0; } 100% { background-position: -100% 0; } }
+.title-card-name {
+  position: absolute; left: 0; right: 0; bottom: .6cqw; z-index: 3; text-align: center; white-space: nowrap;
+  font-family: var(--tech); font-weight: 700; font-size: 1.15cqw; letter-spacing: .12cqw; text-transform: uppercase;
+  color: color-mix(in srgb, var(--deck) 45%, #fff); text-shadow: 0 0 .8cqw var(--deck), 0 .15cqw .3cqw #000;
+}
+@container (max-width: 560px) { .title-card-name { display: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .title-card:hover { z-index: 20; }
+  .title-card:hover .title-card-body {
+    transform: translateY(-2.4cqw) scale(1.12) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    box-shadow: 0 2.6cqw 3.6cqw -.6cqw rgba(0,0,0,.8), 0 0 4cqw 0 var(--deck); filter: brightness(1.12);
+  }
+}
+
+/* the logo slams down over the fan: a white-gold flash and a ring of light burst out behind it as it lands */
+.title-screen .title-hero .logo { position: absolute; left: 50%; top: 19cqw; width: 74cqw; margin: 0 0 0 -37cqw; z-index: 30; pointer-events: none; }
+.title-screen .title-hero .logo:not(.has-art) { width: auto; transform: translateX(-50%); margin: 0; font-size: 9cqw; white-space: nowrap; }
+.title-hero .logo.has-art .logo-art {
+  filter: drop-shadow(0 1.4cqw 1.8cqw rgba(0, 0, 0, .7)) drop-shadow(0 0 3cqw rgba(255, 170, 40, .4));
+  animation: logoSlam .55s var(--ease-out) 1.05s both, logoFloat 7s ease-in-out 1.8s infinite;
+}
+.title-hero .logo.has-art::after { animation: logoGleam 5.5s ease-in-out 2.2s infinite, logoFloat 7s ease-in-out 1.8s infinite; }
+@keyframes logoSlam {
+  0% { opacity: 0; transform: scale(1.9); filter: brightness(3) blur(8px); }
+  55% { opacity: 1; filter: brightness(1.6) blur(0); }
+  80% { transform: scale(.97); }
+  100% { transform: scale(1); }
+}
+.title-flare {
+  position: absolute; left: 50%; top: 34cqw; width: 66cqw; aspect-ratio: 2.4; margin-left: -33cqw; translate: 0 -50%;
+  z-index: 25; pointer-events: none; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgba(255,246,214,.95), rgba(255,197,61,.55) 35%, transparent 70%);
+  box-shadow: 0 0 0 .4cqw rgba(255,214,120,.8), 0 0 4cqw 1cqw rgba(255,170,40,.6);
+  animation: logoFlare .9s var(--ease-out) 1.5s both;
+}
+@keyframes logoFlare { 0% { opacity: 0; transform: scale(.3); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }
 
 .title-embers { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .title-embers i {
@@ -2706,7 +2776,7 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
   100% { transform: translate(var(--dx), calc(-105vh / var(--zoom))); opacity: 0; }
 }
 
-.title-foot { position: relative; z-index: 2; text-align: center; padding: 0 16px calc(calc(6vh / var(--zoom)) + env(safe-area-inset-bottom)); }
+.title-foot { position: relative; z-index: 2; margin-bottom: auto; text-align: center; padding: 0 16px calc(calc(5vh / var(--zoom)) + env(safe-area-inset-bottom)); animation: rise .7s var(--ease-out) 1.4s both; }
 .title-start {
   font-family: var(--display); font-size: clamp(22px, calc(3.2vw / var(--zoom)), 34px); letter-spacing: 4px; text-transform: uppercase;
   color: #fff3d0; background: none; border: 0; padding: 10px 28px; cursor: pointer;
@@ -2717,20 +2787,20 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 @keyframes startPulse { 0%, 100% { opacity: .55; transform: scale(.98); } 50% { opacity: 1; transform: scale(1.03); } }
 .title-tag { margin: 6px 0 0; color: #c9cff0; font-size: 15px; text-shadow: 0 2px 8px #000; }
 
-/* start: the art flares white-gold and pushes in, then the menu takes over */
+/* start: the scene flares white-gold, the fan sweeps up past the camera, then the menu takes over */
 .title-screen.leaving { pointer-events: none; animation: titleOut .65s var(--ease-snap) forwards; }
-.title-screen.leaving .title-art img { animation: titlePush .65s var(--ease-snap) forwards; }
+.title-screen.leaving .title-art { animation: titlePush .65s var(--ease-snap) forwards; }
+.title-screen.leaving .title-hero { animation: titlePush .65s var(--ease-snap) forwards; }
 .title-screen.leaving .title-start { animation: none; opacity: 1; transform: scale(1.15); transition: transform .3s var(--ease-spring); }
 @keyframes titleOut { 0% { filter: none; } 35% { filter: brightness(1.8) saturate(1.2); } 100% { filter: brightness(3); opacity: 0; } }
 @keyframes titlePush { to { transform: scale(1.25); } }
 
-/* portrait: size the art to its own box so its top and bottom edges can fade out */
-@media (max-aspect-ratio: 1/1) {
-  .title-art img {
-    top: calc(40% - calc(28.15vw / var(--zoom))); height: auto; aspect-ratio: 1672 / 941;
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
-    mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
-  }
+/* portrait phones: a taller block, so the fan's cards stay big enough to read as art */
+@media (max-aspect-ratio: 4/5) {
+  .title-hero { width: min(100% - 8px, 640px); aspect-ratio: 1.5; }
+  .title-card { width: 15cqw; margin-left: -7.5cqw; transform-origin: 50% 300%; }
+  .title-screen .title-hero .logo { width: 92cqw; margin-left: -46cqw; top: 22cqw; }
+  .title-flare { top: 40cqw; }
 }
 @media (max-width: 640px) {
   .title-tag { font-size: 13px; }
@@ -2808,6 +2878,10 @@ body:has(.arena[data-arena]:not([data-arena="standard"]), .match-found, .pack-ov
 .card[data-deck="Strategy"] > .card-frame.frame-rare { background-image: url(assets/img/ui/frame-Strategy-rare.webp); }
 .card[data-deck="Strategy"] > .card-frame.frame-epic { background-image: url(assets/img/ui/frame-Strategy-epic.webp); }
 .card[data-deck="Strategy"] > .card-frame.frame-legendary { background-image: url(assets/img/ui/frame-Strategy-legendary.webp); }
+@media (prefers-reduced-motion: reduce) {
+  .title-card, .title-card-body::after, .title-hero .logo.has-art .logo-art, .title-hero .logo.has-art::after, .title-flare, .title-foot, .title-art { animation: none !important; }
+  .title-flare { display: none; }
+}
 .card[data-deck="CityBuilder"] > .card-frame.frame-common { background-image: url(assets/img/ui/frame-CityBuilder-common.webp); }
 .card[data-deck="CityBuilder"] > .card-frame.frame-rare { background-image: url(assets/img/ui/frame-CityBuilder-rare.webp); }
 .card[data-deck="CityBuilder"] > .card-frame.frame-epic { background-image: url(assets/img/ui/frame-CityBuilder-epic.webp); }

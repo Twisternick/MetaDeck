@@ -1,7 +1,6 @@
 // App shell: main menu (deck picker), card gallery, rules, and the match screen.
 
 import { h, storage } from './dom.js';
-import { assetUrl } from './assets.js';
 import { renderCard, renderPreview, glossaryFor } from './card-view.js';
 import { startMatch } from './match.js';
 import { deckBuilder } from './deck-builder.js';
@@ -29,7 +28,7 @@ import { shop } from './shop.js';
 import { season } from './season.js';
 import { rewardsPanel, toast } from './packs.js';
 import { missingCards, missingDust, archInfo, archLevel, starterUnlockLevel, bestFinish } from '../data/economy.js';
-import { installTilt, installRipples, installTooltips, installCardFit, installSettle, installGrain, artSlot, deckArtUrls, logoUrls, deckEmblem, removeFx, currency, countUp, motionOK, uiIcon } from './fx.js';
+import { installTilt, installRipples, installTooltips, installCardFit, installSettle, installGrain, artSlot, deckArtUrls, heroArtUrls, logoUrls, screenShake, deckEmblem, removeFx, currency, countUp, motionOK, uiIcon } from './fx.js';
 import { DECKS, CARDS, DECK_SIZE, getDeck } from '../data/index.js';
 import { KEYWORDS, TERMS, START_HP, BOARD_SLOTS, MAX_HAND, OPENING_HAND } from '../engine/constants.js';
 import { describeTip, glossaryList, kwName, KW_META, KIND_COLORS } from './keywords.js';
@@ -503,8 +502,9 @@ function rules() {
     )));
 }
 
-// Title screen: the key art full-bleed (its logo is the title), embers rising, and "press to start".
-// Resolves once the player clicks or presses a key, after the art has flared out.
+// Title screen: every deck's hero, each in its own deck border, fans up out of the ring of light in the
+// backdrop (ui/bg-title), the logo slams down over them, embers rise, and "press to start".
+// Resolves once the player clicks or presses a key, after the scene has flared out.
 // Resolves to 'signup' when the player claimed a founder spot from it, else to nothing (go to the menu).
 function titleScreen() {
   return new Promise(resolve => {
@@ -534,10 +534,20 @@ function titleScreen() {
       setTimeout(() => genre.firstChild?.classList.contains('out') && genre.firstChild.remove(), 450);
     }, 1800) : null;
     const stats = [[DECKS.length, 'genre decks'], [Object.keys(CARDS).length, 'cards'], ['Ranked', 'online play'], ['Free', 'to play']];
+    // The fan: --a is each card's angle, --z stacks the middle cards on top.
+    const mid = (DECKS.length - 1) / 2;
+    const fan = DECKS.map((deck, i) => h('div', { class: 'title-card', 'data-deck': deck.id, style: {
+      '--deck': deck.color, '--i': i, '--a': `${((i - mid) * 8).toFixed(1)}deg`, '--z': Math.round(DECKS.length - Math.abs(i - mid) * 2),
+    } }, h('div', { class: 'title-card-body', 'data-tilt': '14' },
+      artSlot('title-card-art', heroArtUrls(deck.id), deckEmblem(deck)),
+      h('span', { class: 'title-card-name' }, deck.name))));
     const screen = h('main', { class: 'title-screen', onclick: start },
-      h('div', { class: 'title-art', 'aria-hidden': 'true' }, h('img', { src: assetUrl('assets/img/ui/key-art.webp'), alt: '', decoding: 'async' })),
+      h('div', { class: 'title-art', 'aria-hidden': 'true' }),
       h('div', { class: 'title-embers', 'aria-hidden': 'true' }, embers),
-      h('h1', { class: 'sr-only' }, 'MetaDeck'),
+      h('div', { class: 'title-hero' },
+        h('div', { class: 'title-fan', 'aria-hidden': 'true' }, fan),
+        h('div', { class: 'title-flare', 'aria-hidden': 'true' }),
+        logo()),
       h('div', { class: 'title-foot' },
         h('button', { class: 'title-start' }, 'Press to start'),
         h('p', { class: 'title-tag', 'aria-label': 'A card battler where every deck is a video game genre.' },
@@ -546,6 +556,8 @@ function titleScreen() {
           h('li', { style: { '--i': i } }, h('b', { 'data-count': typeof n === 'number' ? n : null }, String(n)), h('span', null, label))))));
     root.replaceChildren(screen);
     for (const b of screen.querySelectorAll('[data-count]')) countUp(b, +b.dataset.count, { delay: 900 });
+    // The logo lands (see .title-hero .logo-art in styles.css) and knocks the scene.
+    setTimeout(() => { if (!done) screenShake(screen.querySelector('.title-hero'), .8); }, 1580);
     // Guests see the Meta Founder offer here too, once we know they're a guest and spots are left.
     Promise.all([ready, founderSpots]).then(([, spots]) => {
       if (done || signedIn() || !(spots?.left > 0)) return;

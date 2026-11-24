@@ -15,7 +15,8 @@ Each slot is tried as `.webp`, then `.png`, then its fallback; the first one tha
 | Card back cosmetics | `ui/back-<name>.webp`, e.g. `ui/back-aurora.webp` (names from `COSMETICS` in `src/data/economy.js`) | 560 × 784 | the back's CSS skin |
 | Arena cosmetics | `ui/arena-<name>.webp`, e.g. `ui/arena-molten-core.webp` | 1536 × 864 (16:9), calm in the middle | the arena's CSS gradient |
 | Favicon | `ui/favicon.png`: the key art crest (`ui/crest.webp`) cropped to 64 × 64 | 64 × 64 | — |
-| Title screen key art (logo is part of the image) | `ui/key-art.webp` (present) | 1672 × 941 (16:9) | — |
+| Title screen backdrop (the logo and a fan of the decks' heroes are laid over it live) | `ui/bg-title.webp` | 1536 × 864 (16:9), ring of light low in the middle | `ui/bg-menu` |
+| Key art (link previews, and the style reference for every UI slot; logo is part of the image) | `ui/key-art.webp` (present) | 1672 × 941 (16:9) | — |
 | Menu logo (the wordmark alone, transparent background) | `ui/logo.webp` or `ui/logo.png` | 1600 × 640 (5:2), fitted whole, not cropped | the gradient "MetaDeck" text |
 
 Card ids are the first argument of every `M(...)` / `S(...)` entry in `src/data/decks/*.js`. Deck ids are the `id` field at the top of each deck file.

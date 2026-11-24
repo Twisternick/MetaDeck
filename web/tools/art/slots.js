@@ -576,6 +576,8 @@ export function allSlots() {
   }
 
   for (const [name, subject, where] of [
+    ['title', 'a wide cosmic sky seen from a high gold-and-stone summit at night: a starfield and violet nebula, a great ring of gold light hanging low in the middle of the sky '
+      + 'with soft beams fanning upward from behind it, blue energy swirls high on the left and orange ones high on the right, clouds rolling in along the bottom, faint glowing gold dust in the air', 'title screen, under the logo and a fan of deck cards'],
     ['menu', 'a vast cosmic sky over a cliff-top arena at twilight: deep navy and violet clouds, blue and orange energy swirls high up, a few glowing cards drifting', 'main menu'],
     ['board', 'a top-down view of an ornate game table: dark navy stone inlaid with gold lines and faint glowing blue runes, a slightly darker band across the middle, softly lit from above', 'match board'],
     ['vault', 'a grand treasure vault for collected cards: tall shelves of glowing card cases, gold arches, deep blue light', 'collection and deck builder'],
