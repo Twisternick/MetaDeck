@@ -1,7 +1,7 @@
 // Balance lab worker: plays one AI-vs-AI pairing at a time and reports every game as it finishes.
 // Same loop as tools/simulate.mjs, so the numbers match `npm run simulate`.
 
-import { createGame, applyAction } from '../engine/game.js';
+import { createGame, applyAction, isLeader } from '../engine/game.js';
 import { chooseAction } from '../engine/ai.js';
 import { deckList } from '../data/index.js';
 import { leadTracker } from '../engine/snowball.js';
@@ -25,8 +25,9 @@ self.onmessage = ({ data: job }) => {
     const lead = leadTracker();
     let guard = 0;
     while (!state.over && guard++ < 4000) {
+      // (A Leader can't be swapped away, so it is always kept; its coin is still flipped, to keep the sequence.)
       const action = explore && state.mulligan
-        ? { type: 'mulligan', uids: state.players[state.mulligan.indexOf(true)].hand.filter(coin).map(c => c.uid) }
+        ? { type: 'mulligan', uids: state.players[state.mulligan.indexOf(true)].hand.filter(c => coin() && !isLeader(c)).map(c => c.uid) }
         : chooseAction(state);
       const res = applyAction(state, action);
       if (!res.ok) { self.postMessage({ type: 'error', key, message: `AI chose an illegal action (${res.reason})` }); return; }

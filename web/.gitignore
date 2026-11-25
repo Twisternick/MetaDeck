@@ -7,3 +7,10 @@
 /assets/audio/*.pdf
 /assets/audio/*.xlsx
 /assets/audio/Readme.txt
+
+# The native simulator's build output, its exported data and its results files (tools/sim-rs/README.md).
+/tools/sim-rs/target/
+/tools/sim-rs/dist/
+/tools/sim-rs/data.json
+metadeck-check-all-*.json
+metadeck-balance-*.json

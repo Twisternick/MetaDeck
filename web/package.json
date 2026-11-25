@@ -19,6 +19,9 @@
     "replay": "node tools/replay.mjs",
     "moderate": "node tools/moderate.mjs",
     "reports": "node tools/moderate.mjs reports",
-    "feedback": "node tools/feedback.mjs"
+    "feedback": "node tools/feedback.mjs",
+    "sim-data": "node tools/sim-data.mjs",
+    "sim-build": "node tools/sim-build.mjs",
+    "sim-parity": "node tools/sim-parity.mjs --games 2000"
   }
 }

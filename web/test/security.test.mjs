@@ -251,3 +251,23 @@ test('online decks are not shuffled from a guessable seed', async () => {
   }
   assert.notEqual(hands[0], hands[1]);
 });
+
+test('the simulator download is never offered through a proxy or tunnel', async () => {
+  const req = (p, headers = {}) => new Promise((resolve, reject) => {
+    const u = new URL(siteUrl);
+    const r = http.request({ host: u.hostname, port: u.port, path: p, headers }, res => {
+      let body = '';
+      res.on('data', d => { body += d; });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    r.on('error', reject);
+    r.end();
+  });
+  for (const headers of [{ 'cf-connecting-ip': '203.0.113.5' }, { 'x-forwarded-for': '203.0.113.5' }, { forwarded: 'for=203.0.113.5' }]) {
+    assert.equal(JSON.parse((await req('/api/simulator', headers)).body).available, false, JSON.stringify(headers));
+    assert.equal((await req('/api/simulator.zip', headers)).status, 403, JSON.stringify(headers));
+  }
+  // From this machine it's offered once built (npm run sim-build); without a build there's nothing to download.
+  const local = (await req('/api/simulator.zip')).status;
+  assert.ok(local === 200 || local === 404, `local download: ${local}`);
+});

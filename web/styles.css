@@ -4498,3 +4498,6 @@ body:has(#app > .match) .bg-grain { opacity: .045; }
 .mull-slot.stays { cursor: default; }
 .mull-slot.stays:not(.locked):not(.out):hover, .mull-slot.stays:active:not(.locked) { transform: none; }
 .mull-slot.stays .mull-mark { display: none; }
+/* Balance lab: the simulator download is a link styled as a button, hidden unless the server offers it */
+.bl-actions a.btn { text-decoration: none; }
+.bl-actions .btn[hidden] { display: none; }

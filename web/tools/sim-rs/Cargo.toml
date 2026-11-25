@@ -1,0 +1,13 @@
+[package]
+name = "metadeck-sim"
+version = "1.0.0"
+edition = "2021"
+description = "MetaDeck's Balance lab checks at native speed on every core"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

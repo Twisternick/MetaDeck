@@ -1,6 +1,7 @@
 // Balance lab: an AI-vs-AI round robin run in Web Workers so the page stays live. It plays either the ten
 // archetype pools against each other, or every starter variant against every other variant: the other
-// themes' variants and its own theme's other variants (identical decks never meet). Shows the matchups being
+// themes' variants and its own theme's other variants (identical decks never meet), or each Leader deck
+// against every starter variant, its own genre's included (Leader decks never meet). Shows the matchups being
 // played, then the full balance tables, and can hand the results to Claude (saved to web/reports/ by the
 // local server, and copied to the clipboard). The mulligan check plays the same round robin with and without
 // the opening mulligan and compares the two. The card guide shows, per deck and card, whether to keep it in
@@ -9,7 +10,8 @@
 
 import { h, storage, rectOf } from './dom.js';
 import { removeFx, deckEmblem } from './fx.js';
-import { DECKS, CARDS, STYLES, starterDecks, deckList } from '../data/index.js';
+import { DECKS, CARDS, STYLES, starterDecks, leaderCard, createdCards } from '../data/index.js';
+import { LEADER_TARGET, variantEntries, leaderEntries, SCOPES, matchupsOf, hasLeaders, ENTRY, sameTheme } from '../engine/balance-scopes.js';
 import { LEAD_TURNS, LEAD_MIN, newLeadTally, tallyLead } from '../engine/snowball.js';
 import { newWinTally, tallyWin, winPaths, FAST_OBJECTIVE_TURN } from '../engine/win-paths.js';
 import { OBJECTIVES } from '../engine/constants.js';
@@ -27,23 +29,7 @@ const THEME_LAG = 0.08;
 // Snowball check: the side ahead at SNOWBALL_TURN should win SNOWBALL_TARGET of the time. Above it an early lead
 // decides too many games; below it the early turns barely matter.
 const SNOWBALL_TURN = 8, SNOWBALL_TARGET = [0.65, 0.72];
-
-// The decks each scope plays: { key, arch, name, color, cards }.
-const SCOPES = {
-  archetypes: {
-    label: 'Archetypes',
-    entries: DECKS.map(d => ({ key: d.id, arch: d.id, name: d.name, color: d.color, cards: deckList(d.id) })),
-    blurb: "Plays every archetype's full card pool against every other archetype with the built-in AI on both sides, each deck going first half the time.",
-  },
-  variants: {
-    label: 'Every variant',
-    entries: DECKS.flatMap(d => starterDecks(d.id).map(s => ({ key: s.key, arch: d.id, name: s.name, style: s.style, color: d.color, cards: s.cards }))),
-    blurb: "Plays every starter variant against every other theme's variants and against its own theme's other variants, with the built-in AI on both sides, each deck going first half the time.",
-  },
-};
-const ENTRY = Object.fromEntries(Object.values(SCOPES).flatMap(s => s.entries.map(e => [e.key, e])));
 const icon = e => deckEmblem(DECKS.find(d => d.id === e.arch));
-const sameTheme = (x, y) => ENTRY[x].arch === ENTRY[y].arch;
 
 let running = null; // the live run, so leaving the screen can stop its workers
 
@@ -53,7 +39,7 @@ export function balanceLab(root, { onBack }) {
   const prefs = storage.get('metadeck.balance', { games: 100 });
   if (!SCOPES[prefs.scope]) prefs.scope = 'archetypes';
   const deck = id => DECKS.find(d => d.id === id);
-  const results = { archetypes: null, variants: null }; // the current or last run of each scope
+  const results = { archetypes: null, variants: null, leaders: null, all: null }; // the current or last run of each scope
   let ids = [], stats = null; // the shown scope's deck keys and results
   let starters = null; // results of the last new player check
   let mull = null; // results of the last mulligan check
@@ -76,23 +62,74 @@ export function balanceLab(root, { onBack }) {
     h('p', { class: 'muted bl-empty' }, 'For every deck and card: keep it or swap it in the mulligan, and how its games go when it is drawn and played. The run plays the chosen decks\' round robin with every opening card kept or swapped at random (the AI plays the rest of the game as usual), so a card\'s kept and swapped win rates differ only because of that one choice. Cards in two copies show up in more opening hands, so Every variant gives the most data per card.'));
   const sendBtn = h('button', { class: 'btn primary big online', disabled: true, onclick: () => sendToClaude() }, 'Send stats to Claude');
   const sendNote = h('p', { class: 'bl-send-note muted' });
+  // Check all: every deck against every deck (All decks), then the new player check, the mulligan check and the
+  // card guide on the same pool, one after another. `chain` holds the steps still to come while it runs.
+  let chain = null;
+  const checkAllBtn = h('button', { class: 'btn primary big', onclick: () => (chain ? stop(true) : checkAll()) }, 'Check all');
+  // Games a Check all plays at the chosen games per matchup: All decks once for balance, twice for the mulligan,
+  // once for the guide, plus each free starter against each other archetype.
+  const checkAllGames = () => (matchupsOf('all').length * 4 + DECKS.length * (DECKS.length - 1)) * prefs.games;
+  // Load results: a run of the native simulator (tools/sim-rs, `metadeck-sim check-all`), shown as if the lab had
+  // played it. Its file holds the same tallies the lab keeps, so every table below is built the usual way.
+  const fileInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => loadResults(e.target.files[0]) });
+  const loadBtn = h('button', { class: 'btn ghost big', title: 'Show a results file from the native simulator (metadeck-sim)', onclick: () => fileInput.click() }, 'Load results');
+  // The simulator itself, as a zip (server/simulator.mjs). The server offers it only to its own machine and home
+  // network, so players never see the button.
+  const simLink = h('a', { class: 'btn ghost big', href: '/api/simulator.zip', download: 'MetaDeck-Simulator.zip', hidden: true }, 'Download simulator');
+  fetch('/api/simulator').then(r => (r.ok ? r.json() : null)).then(s => {
+    if (!s?.available) return;
+    simLink.hidden = false;
+    simLink.title = `MetaDeck's checks on every core of a Windows PC, about 25× faster than this page. Unzip, double-click a launcher, then Load results here. Built ${new Date(s.built).toLocaleString()}; its card data is made fresh from this server.`;
+  }).catch(() => { /* static hosting: no simulator */ });
+  const paintChain = () => {
+    checkAllBtn.textContent = chain ? `Stop · step ${chain.step} of ${chain.of}` : 'Check all';
+    checkAllBtn.classList.toggle('danger', !!chain);
+    checkAllBtn.classList.toggle('primary', !chain);
+    checkAllBtn.disabled = running && !chain ? true : null;
+    loadBtn.disabled = running ? true : null;
+    checkAllBtn.title = chain ? `Running ${chain.name}` : `Every deck against every deck, then the new player, mulligan and card guide checks: ${checkAllGames().toLocaleString()} games, about ${duration(checkAllGames() / (prefs.rate || 200))}.`;
+  };
+  function checkAll() {
+    if (running) return;
+    prefs.scope = 'all';
+    storage.set('metadeck.balance', prefs);
+    showScope();
+    chain = { step: 1, of: 4, name: 'game balance', next: [['new player check', startStarters], ['mulligan check', startMulligan], ['card guide', startGuide]] };
+    paintChain();
+    start();
+  }
+  // Called whenever a check finishes on its own: starts the next Check all step, or wraps up after the last.
+  function nextStep() {
+    if (!chain) return;
+    const step = chain.next.shift();
+    if (!step) {
+      chain = null;
+      paintChain();
+      sendNote.textContent = 'Check all is done: balance, new player, mulligan and card guide results are below. Send them to Claude to keep them.';
+      return;
+    }
+    chain.step++;
+    chain.name = step[0];
+    paintChain();
+    setTimeout(() => { if (chain && !running) step[1](); }, 300);
+  }
   const blurb = h('p');
   const scopeChips = h('div', { class: 'chips' });
   const gameChips = h('div', { class: 'chips' });
   const estimate = h('span', { class: 'bl-estimate muted' });
-  const pairingsOf = n => (n * (n - 1)) / 2;
   const renderChips = () => {
     scopeChips.replaceChildren(...Object.entries(SCOPES).map(([k, s]) => h('button', {
       class: `chip${prefs.scope === k ? ' selected' : ''}`, disabled: running ? true : null,
       onclick: () => { if (prefs.scope === k) return; prefs.scope = k; storage.set('metadeck.balance', prefs); showScope(); },
-    }, `${s.label} · ${s.entries.length}`)));
+    }, `${s.label} · ${s.rows.length}`)));
     gameChips.replaceChildren(...GAME_OPTIONS.map(n => h('button', {
       class: `chip${prefs.games === n ? ' selected' : ''}`, disabled: running ? true : null,
       onclick: () => { prefs.games = n; storage.set('metadeck.balance', prefs); renderChips(); },
     }, n.toLocaleString())));
-    const pairings = pairingsOf(SCOPES[prefs.scope].entries.length);
+    const pairings = matchupsOf(prefs.scope).length;
     const total = pairings * prefs.games;
     estimate.textContent = `${pairings} matchups × ${prefs.games.toLocaleString()} = ${total.toLocaleString()} games · about ${duration(total / (prefs.rate || 200))}`;
+    paintChain();
   };
 
   const activeGrid = h('div', { class: 'bl-active' }, h('p', { class: 'muted bl-empty' }, 'Matchups appear here while the simulation runs.'));
@@ -114,11 +151,12 @@ export function balanceLab(root, { onBack }) {
   // Rebuilds the board and grid for the chosen scope and shows that scope's last results, if any.
   function showScope() {
     const scope = SCOPES[prefs.scope];
-    ids = scope.entries.map(e => e.key);
+    ids = scope.rows;
+    const cols = scope.cols;
     stats = results[prefs.scope];
     blurb.textContent = scope.blurb;
     renderChips();
-    const variants = prefs.scope === 'variants';
+    const variants = prefs.scope !== 'archetypes'; // names get their theme under them
     rows = {};
     cells = {};
     board.replaceChildren(...ids.map(id => {
@@ -131,23 +169,23 @@ export function balanceLab(root, { onBack }) {
         h('div', { class: 'bl-bar' }, h('i', { class: 'bl-mid' }), fill), pctEl, badge), fill, pct: pctEl, badge };
       return rows[id].el;
     }));
-    gridWrap.replaceChildren(h('div', { class: `bl-grid${variants ? ' wide' : ''}`, style: { '--n': ids.length } },
+    gridWrap.replaceChildren(h('div', { class: `bl-grid${variants ? ' wide' : ''}`, style: { '--n': cols.length } },
       h('span', { class: 'bl-corner' }, 'row vs col'),
-      ids.map(c => h('span', { class: 'bl-col', style: { '--deck': ENTRY[c].color }, title: label(c) }, icon(ENTRY[c]), h('b', null, ENTRY[c].name))),
+      cols.map(c => h('span', { class: 'bl-col', style: { '--deck': ENTRY[c].color }, title: label(c) }, icon(ENTRY[c]), h('b', null, ENTRY[c].name))),
       ids.map(r => [
         h('span', { class: 'bl-rowhead', style: { '--deck': ENTRY[r].color }, title: label(r) }, icon(ENTRY[r]), ' ', ENTRY[r].name),
-        ids.map(c => {
+        cols.map(c => {
           if (r === c) return h('span', { class: 'bl-cell self' }, '·');
           const cell = h('span', { class: `bl-cell${sameTheme(r, c) ? ' sib' : ''}`, title: `${label(r)} vs ${label(c)}` }, '');
           (cells[r] ??= {})[c] = cell;
           return cell;
         }),
       ])));
-    gridLegend.textContent = variants
+    gridLegend.textContent = prefs.scope === 'variants'
       ? "Dashed cells are variants of the same theme playing each other. Win rate and the balance check count only games against other themes; the same-theme results are under Within each theme."
-      : '';
-    themeSection.hidden = !variants;
-    styleSection.hidden = !variants;
+      : prefs.scope === 'leaders' ? `Each Leader deck (rows) against every starter and every other Leader deck (columns). Its games against its own genre's starters count too; games against Leader decks are shown but don't count toward the ${pct(LEADER_TARGET)} target.`
+      : prefs.scope === 'all' ? 'Every deck against every deck, the Leader decks last. Dashed cells are starters of the same theme. Win rates leave out games against Leader decks (shown under vs Leaders) and, for starters, against their own theme.' : '';
+    themeSection.hidden = styleSection.hidden = prefs.scope !== 'variants' && prefs.scope !== 'all';
     styleTable.replaceChildren(h('p', { class: 'muted bl-empty' }, `The variants grouped by play style (${Object.keys(STYLES).join(', ')}): which style wins most, and how each style does against each other style.`));
     verdictTable.replaceChildren();
     themeTable.replaceChildren(h('p', { class: 'muted bl-empty' }, "Each variant against its own theme's other variants, next to how it does against the other themes."));
@@ -156,7 +194,7 @@ export function balanceLab(root, { onBack }) {
     winTable.replaceChildren(h('p', { class: 'muted bl-empty' }, 'How each deck won its games, by bringing the enemy to 0 HP or through its objective, and on which turn.'));
     summary.replaceChildren();
     if (!stats) return;
-    for (const r of ids) for (const c of ids) {
+    for (const r of ids) for (const c of cols) {
       const g = stats.grid[r]?.[c];
       if (g && cells[r]?.[c]) { paintCell(cells[r][c], g[0] / g[1]); cells[r][c].classList.add('done'); }
     }
@@ -173,7 +211,7 @@ export function balanceLab(root, { onBack }) {
         blurb,
         h('div', { class: 'bl-games' }, h('span', { class: 'muted' }, 'Decks'), scopeChips),
         h('div', { class: 'bl-games' }, h('span', { class: 'muted' }, 'Games per matchup'), gameChips), estimate),
-      h('div', { class: 'bl-actions' }, runBtn, starterBtn, mullBtn, guideBtn, sendBtn)),
+      h('div', { class: 'bl-actions' }, checkAllBtn, runBtn, starterBtn, mullBtn, guideBtn, loadBtn, fileInput, simLink, sendBtn)),
     sendNote,
     h('div', { class: 'bl-progress rise', style: { '--i': 1 } }, progressFill, h('div', { class: 'bl-progress-text' }, progressText, rateText)),
     h('div', { class: 'bl-live rise', style: { '--i': 2 } },
@@ -198,8 +236,7 @@ export function balanceLab(root, { onBack }) {
   function start() {
     stats = results[prefs.scope] = newStats(prefs.scope);
     stats.gamesPer = prefs.games;
-    const matchups = [];
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) matchups.push({ a: ids[i], b: ids[j] });
+    const matchups = matchupsOf(prefs.scope);
     // Shuffle so the active matchups aren't all one deck at the start.
     for (let i = matchups.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [matchups[i], matchups[k]] = [matchups[k], matchups[i]]; }
     // Each matchup is split into chunks of CHUNK games. A matchup's chunks stay together in the queue, so only a few
@@ -343,21 +380,21 @@ export function balanceLab(root, { onBack }) {
   // played in both modes from the same seeds, so both see the same shuffles and only the mulligan differs.
   function startMulligan() {
     const scope = prefs.scope;
-    const keys = SCOPES[scope].entries.map(e => e.key);
+    const matchups = matchupsOf(scope);
     mull = { scope, gamesPer: prefs.games, on: newStats(scope), off: newStats(scope), swaps: [0, 0, 0], games: 0, total: 0 };
     mull.on.gamesPer = mull.off.gamesPer = prefs.games;
     const chunks = Math.ceil(prefs.games / CHUNK);
     const baseSeed = Math.floor(Math.random() * 1e9);
     const queue = [];
-    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
-      const A = ENTRY[keys[i]], B = ENTRY[keys[j]];
+    for (const { a, b } of matchups) {
+      const A = ENTRY[a], B = ENTRY[b];
       for (let c = 0; c < chunks; c++) {
         const job = { key: `${A.key}|${B.key}`, a: A.key, b: B.key, aArch: A.arch, bArch: B.arch, aCards: A.cards, bCards: B.cards,
           games: Math.min(CHUNK, prefs.games - c * CHUNK), seed: baseSeed + queue.length * 100003 };
         queue.push({ ...job, mulligan: true }, { ...job, mulligan: false });
       }
     }
-    mull.total = pairingsOf(keys.length) * prefs.games * 2;
+    mull.total = matchups.length * prefs.games * 2;
     running = { workers: [], started: performance.now(), busy: 0, mulligan: true };
     mullBtn.textContent = 'Stop';
     mullBtn.classList.add('danger');
@@ -385,13 +422,13 @@ export function balanceLab(root, { onBack }) {
   // under its archetype (so the three lists of a genre pool their games).
   function startGuide() {
     const scope = prefs.scope;
-    const keys = SCOPES[scope].entries.map(e => e.key);
-    guide = { scope, gamesPer: prefs.games, tally: newGuide(), games: 0, total: pairingsOf(keys.length) * prefs.games, deck: guide?.deck ?? DECKS[0].id, sort: 'offered' };
+    const matchups = matchupsOf(scope);
+    guide = { scope, gamesPer: prefs.games, tally: newGuide(), games: 0, total: matchups.length * prefs.games, deck: guide?.deck ?? DECKS[0].id, sort: 'offered' };
     const chunks = Math.ceil(prefs.games / CHUNK);
     const baseSeed = Math.floor(Math.random() * 1e9);
     const queue = [];
-    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
-      const A = ENTRY[keys[i]], B = ENTRY[keys[j]];
+    for (const { a, b } of matchups) {
+      const A = ENTRY[a], B = ENTRY[b];
       for (let c = 0; c < chunks; c++) {
         queue.push({ key: `${A.key}|${B.key}`, a: A.key, b: B.key, aArch: A.arch, bArch: B.arch, aCards: A.cards, bCards: B.cards,
           games: Math.min(CHUNK, prefs.games - c * CHUNK), seed: baseSeed + queue.length * 100003, explore: true });
@@ -434,6 +471,7 @@ export function balanceLab(root, { onBack }) {
     rateText.textContent = '';
     paintGuide();
     sendBtn.disabled = false;
+    if (!partial) nextStep();
   }
 
   // The chosen deck's cards, sorted by the chosen column. Clicking a column header sorts by it.
@@ -515,15 +553,16 @@ export function balanceLab(root, { onBack }) {
         h('thead', null, h('tr', null, ['', 'With mulligan', 'Without', 'Change'].map(t => h('th', null, t)))),
         h('tbody', null, r.metrics.map(m => h('tr', null, h('td', null, h('b', null, m.label)), change(m.on, m.off, m.fmt ?? p1))))),
       h('table', { class: 'bl-table' },
-        h('thead', null, h('tr', null, ['Deck', mull.scope === 'variants' ? 'Theme' : null, 'With mulligan', 'Without', 'Change', 'Verdict'].filter(Boolean).map(t => h('th', null, t)))),
+        h('thead', null, h('tr', null, ['Deck', mull.scope !== 'archetypes' ? 'Theme' : null, 'With mulligan', 'Without', 'Change', 'Verdict'].filter(Boolean).map(t => h('th', null, t)))),
         h('tbody', null, r.decks.map((d, i) => h('tr', { class: 'rise', style: { '--i': i, '--deck': ENTRY[d.id].color } },
           h('td', { class: 'bl-td-deck' }, icon(ENTRY[d.id]), ' ', ENTRY[d.id].name),
-          mull.scope === 'variants' ? h('td', { class: 'muted' }, deck(ENTRY[d.id].arch).name) : '',
+          mull.scope !== 'archetypes' ? h('td', { class: 'muted' }, deck(ENTRY[d.id].arch).name) : '',
           h('td', null, p1(d.on)), h('td', null, p1(d.off)),
           h('td', { class: d.verdict.kind === 'strong' ? 'good' : d.verdict.kind === 'weak' ? 'bad' : '' }, signed(d.delta)),
           h('td', null, h('span', { class: `bl-verdict ${d.verdict.kind}`, title: d.verdict.why }, d.verdict.label)))))),
       h('p', { class: 'muted bl-legend' }, `${mull.gamesPer} games per matchup in each mode${partial ? ' (stopped early)' : ''}. Both modes play the same matchups from the same shuffles, so only the mulligan differs. Gains or Loses out means the change is bigger than the noise for that deck (about ±${Math.round(r.noise * 100)}% here); the rest is within it. The AI keeps cards costing up to 3 (2 for Aggro) and only one of the dearest unless it has something cheaper (src/engine/ai.js chooseMulligan), so a deck the AI mulligans badly can look worse off than it would for a person.`));
     sendBtn.disabled = false;
+    if (!partial) nextStep();
   }
 
 
@@ -538,7 +577,7 @@ export function balanceLab(root, { onBack }) {
     progressFill.style.width = '100%';
     progressText.textContent = `Starter decks: ${starters.games.toLocaleString()} games`;
     starters.rows = starterRows(starters);
-    const full = results.archetypes, vars = results.variants;
+    const full = results.archetypes, vars = results.variants ?? results.all;
     const rateIn = (s, key) => (s && crossRate(s, key) != null ? `${(crossRate(s, key) * 100).toFixed(1)}%` : '–');
     starterTable.replaceChildren(
       h('table', { class: 'bl-table' },
@@ -553,6 +592,7 @@ export function balanceLab(root, { onBack }) {
           h('td', null, h('span', { class: `bl-verdict ${r.verdict.kind}`, title: r.verdict.why }, r.verdict.label)))))),
       h('p', { class: 'muted bl-legend' }, `${starters.gamesPer} games per matchup. Pass is ${pct(STARTER_TARGET)} or more against the full decks; Buff needed is under ${pct(STARTER_FLOOR)}. If a starter fails, strengthen its list in src/data/starters.js rather than weakening the other decks.`));
     sendBtn.disabled = false;
+    if (!partial) nextStep();
   }
 
   function finish() {
@@ -570,9 +610,12 @@ export function balanceLab(root, { onBack }) {
     paintLive(new Map());
     paintFinal();
     sendBtn.disabled = false;
+    nextStep();
   }
 
   function stop(byUser = false) {
+    chain = null; // any stop ends a Check all (a step that finishes partway never starts the next)
+    paintChain();
     if (!running) return;
     for (const w of running.workers) w.terminate();
     if (running.starters) {
@@ -614,7 +657,8 @@ export function balanceLab(root, { onBack }) {
     feed.prepend(item);
     while (feed.children.length > 14) feed.lastChild.remove();
     for (const [r, c, w] of [[m.a, m.b, m.wins[0]], [m.b, m.a, m.wins[1]]]) {
-      const cell = cells[r][c];
+      const cell = cells[r]?.[c]; // a Leader-decks grid has no starter rows
+      if (!cell) continue;
       paintCell(cell, w / (m.n || 1));
       cell.classList.add('done');
     }
@@ -638,12 +682,13 @@ export function balanceLab(root, { onBack }) {
       m.scoreB.textContent = m.wins[1];
       m.split.style.width = `${m.n ? (100 * m.wins[0]) / m.n : 50}%`;
       m.count.textContent = `${m.n.toLocaleString()} / ${prefs.games.toLocaleString()}`;
-      paintCell(cells[m.a][m.b], m.wins[0] / (m.n || 1));
-      paintCell(cells[m.b][m.a], m.wins[1] / (m.n || 1));
-      cells[m.a][m.b].classList.add('live');
-      cells[m.b][m.a].classList.add('live');
+      for (const [r, c, w] of [[m.a, m.b, m.wins[0]], [m.b, m.a, m.wins[1]]]) {
+        if (!cells[r]?.[c]) continue;
+        paintCell(cells[r][c], w / (m.n || 1));
+        cells[r][c].classList.add('live');
+      }
     }
-    for (const id of ids) for (const c of ids) if (cells[id]?.[c]?.classList.contains('done')) cells[id][c].classList.remove('live');
+    for (const id of ids) for (const c of Object.keys(cells[id] ?? {})) if (cells[id][c].classList.contains('done')) cells[id][c].classList.remove('live');
     paintBoard();
   }
 
@@ -682,22 +727,26 @@ export function balanceLab(root, { onBack }) {
       stat('Matchup noise', `±${Math.round(report.noise * 100)}%`),
     );
     const cellDeck = id => h('td', { class: 'bl-td-deck' }, icon(ENTRY[id]), ' ', ENTRY[id].name);
+    const leaderCol = hasLeaders(stats.scope);
     verdictTable.replaceChildren(
       stats.gamesPer < 100 ? h('p', { class: 'bl-warn' }, `Only ${stats.gamesPer} games per matchup: treat these verdicts as rough. Use 100 or more before tuning a deck.`) : '',
       h('table', { class: 'bl-table' },
-      h('thead', null, h('tr', null, ['Deck', stats.scope === 'variants' ? 'Theme' : null, 'Overall', 'Favored', 'Even', 'Unfavored', 'Best', 'Worst', 'Spread', 'Verdict'].filter(Boolean).map(t => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Deck', stats.scope !== 'archetypes' ? 'Theme' : null, 'Overall', leaderCol ? 'vs Leaders' : null, 'Favored', 'Even', 'Unfavored', 'Best', 'Worst', 'Spread', 'Verdict'].filter(Boolean).map(t => h('th', null, t)))),
       h('tbody', null, report.decks.map((d, i) => h('tr', { class: 'rise', style: { '--i': i, '--deck': ENTRY[d.id].color } },
         cellDeck(d.id),
-        stats.scope === 'variants' ? h('td', { class: 'muted' }, deck(ENTRY[d.id].arch).name) : '',
+        stats.scope !== 'archetypes' ? h('td', { class: 'muted' }, deck(ENTRY[d.id].arch).name) : '',
         h('td', null, pct(d.rate)),
+        leaderCol ? h('td', { class: 'muted' }, d.vsLeaders != null ? pct(d.vsLeaders) : '–') : '',
         h('td', { class: 'good' }, d.favored), h('td', null, d.even), h('td', { class: 'bad' }, d.unfavored),
         h('td', null, `${label(d.best[0])} ${pct(d.best[1])}`),
         h('td', null, `${label(d.worst[0])} ${pct(d.worst[1])}`),
         h('td', null, pct(d.best[1] - d.worst[1])),
         h('td', null, h('span', { class: `bl-verdict ${d.verdict.kind}`, title: d.verdict.why }, d.verdict.label)))))),
       h('p', { class: 'muted bl-legend' },
-        `Favored is above ${pct(FAVORED)}, unfavored below ${pct(UNFAVORED)}. A deck needs tuning when it has no favored matchup (weak to everything), no unfavored matchup (strong against everything), or an overall rate outside 45–55%.${stats.scope === 'variants' ? ' Only matchups against other themes count here.' : ''} With ${stats.gamesPer} games per matchup a single matchup can be off by about ±${Math.round(report.noise * 100)}%.`));
-    if (stats.scope === 'variants') {
+        `${stats.scope === 'leaders'
+          ? `Each Leader deck against all ${variantEntries.length} starters, its own genre's included, and against the other Leader decks. Overall counts the games against the starters: On target is ${pct(LEADER_TARGET)} or more, Below target under it. vs Leaders is its record against the other Leader decks, shown apart. Vesper Ace's deck is meant to be the strongest.`
+          : `Favored is above ${pct(FAVORED)}, unfavored below ${pct(UNFAVORED)}. A deck needs tuning when it has no favored matchup (weak to everything), no unfavored matchup (strong against everything), or an overall rate outside 45–55%.${stats.scope !== 'archetypes' ? ' Only matchups against other themes count here.' : ''}${stats.scope === 'all' ? ` Games against Leader decks are left out of Overall and shown under vs Leaders; Leader decks are judged on their games against the starters (On target is ${pct(LEADER_TARGET)}+).` : ''}`} With ${stats.gamesPer} games per matchup a single matchup can be off by about ±${Math.round(report.noise * 100)}%.`));
+    if (stats.scope === 'variants' || stats.scope === 'all') {
       themeTable.replaceChildren(
         h('table', { class: 'bl-table' },
           h('thead', null, h('tr', null, ['Variant', 'Theme', 'vs other themes', 'Theme average', 'vs own theme', 'Head to head', 'Verdict'].map(t => h('th', null, t)))),
@@ -711,7 +760,7 @@ export function balanceLab(root, { onBack }) {
             h('td', null, h('span', { class: `bl-verdict ${v.verdict.kind}`, title: v.verdict.why }, v.verdict.label)))))),
         h('p', { class: 'muted bl-legend' }, `Dominates theme means it beats each of its theme's other variants above ${pct(FAVORED)}, so they look obsolete next to it; Outclassed loses to all of them below ${pct(UNFAVORED)}. Lags theme wins ${pct(THEME_LAG)} or more less against other themes than its theme's best variant.`));
     }
-    if (stats.scope === 'variants') {
+    if (stats.scope === 'variants' || stats.scope === 'all') {
       const order = Object.keys(STYLES);
       const vsCell = x => h('td', { class: x == null ? 'muted' : x > FAVORED ? 'good' : x < UNFAVORED ? 'bad' : '' }, x == null ? '–' : pct(x));
       styleTable.replaceChildren(
@@ -770,7 +819,36 @@ export function balanceLab(root, { onBack }) {
       h('div', null, h('h3', null, 'Over-perform their deck'), h('table', { class: 'bl-table' }, head, h('tbody', null, report.cards.slice(0, 12).map(line)))),
       h('div', null, h('h3', null, 'Under-perform their deck'), h('table', { class: 'bl-table' }, head.cloneNode(true), h('tbody', null, report.cards.slice(-12).reverse().map(line)))),
       report.rare.length ? h('p', { class: 'muted bl-legend' }, `Rarely played (under 15% of games): ${report.rare.join(', ')}.`) : '',
-      h('p', { class: 'muted bl-legend' }, `Δ is the ${stats.scope === 'variants' ? 'theme' : 'deck'}’s win rate in games where the card was played, minus its win rate in games that were at the same turn with the same lead (ahead, even or behind) when the card came down. So a 7-drop isn't flattered by the game lasting long enough to cast it, and a catch-up card isn't blamed for being played from behind.`));
+      h('p', { class: 'muted bl-legend' }, `Δ is the ${stats.scope === 'archetypes' ? 'deck' : 'theme'}’s win rate in games where the card was played, minus its win rate in games that were at the same turn with the same lead (ahead, even or behind) when the card came down. So a 7-drop isn't flattered by the game lasting long enough to cast it, and a catch-up card isn't blamed for being played from behind.`));
+  }
+
+  async function loadResults(file) {
+    fileInput.value = '';
+    if (!file || running) return;
+    let r;
+    try { r = JSON.parse(await file.text()); } catch { sendNote.textContent = `${file.name} isn't a results file (not JSON).`; return; }
+    if (r?.format !== 'metadeck-sim-results' || !r.results) { sendNote.textContent = `${file.name} isn't a metadeck-sim results file.`; return; }
+    const known = Object.keys(r.results).filter(k => SCOPES[k]);
+    const keys = known.flatMap(k => r.results[k].ids ?? []);
+    if (!known.length || keys.some(k => !ENTRY[k])) {
+      sendNote.textContent = `${file.name} was made from different decks than this build has. Export the data again (node tools/sim-data.mjs) and rerun it.`;
+      return;
+    }
+    const at = new Date(r.generated);
+    for (const k of known) results[k] = { ...r.results[k], finishedAt: at, partial: false };
+    prefs.scope = SCOPES[r.scope] ? r.scope : known[0];
+    storage.set('metadeck.balance', prefs);
+    if (r.starters) { starters = { ...r.starters, started: 0 }; finishStarters(); }
+    if (r.mull) { mull = { ...r.mull, swaps: r.mull.swaps }; finishMulligan(); }
+    if (r.guide) { guide = { scope: r.guide.scope, gamesPer: r.guide.gamesPer, tally: r.guide.tally, games: r.guide.games, total: r.guide.total, deck: guide?.deck ?? DECKS[0].id, sort: 'offered' }; finishGuide(); }
+    showScope();
+    const games = Object.values(r.results).reduce((n, s) => n + (s.games ?? 0), 0) + (r.starters?.games ?? 0) + (r.mull?.games ?? 0) + (r.guide?.games ?? 0);
+    progressFill.style.width = '100%';
+    progressText.textContent = `Loaded ${file.name}: ${games.toLocaleString()} games, ${r.gamesPer.toLocaleString()} per matchup`;
+    rateText.textContent = r.seconds ? `played in ${duration(r.seconds)} on ${r.threads} threads` : '';
+    activeGrid.replaceChildren(h('p', { class: 'muted bl-empty' }, `Results from the native simulator, generated ${at.toLocaleString()}.`));
+    sendBtn.disabled = false;
+    sendNote.textContent = `Loaded ${file.name}. Every table below is from it; Send stats to Claude to keep them.`;
   }
 
   async function sendToClaude() {
@@ -817,7 +895,7 @@ function newStats(scope) {
   const ids = SCOPES[scope].entries.map(e => e.key);
   const archs = DECKS.map(d => d.id);
   return {
-    scope, ids, games: 0, assigned: 0, draws: 0, turns: 0, decided: 0, firstWins: 0,
+    scope, ids, rows: SCOPES[scope].rows, games: 0, assigned: 0, draws: 0, turns: 0, decided: 0, firstWins: 0,
     played: Object.fromEntries(ids.map(id => [id, 0])),
     archPlayed: Object.fromEntries(archs.map(id => [id, 0])),
     total: 0, grid: {}, cards: newCardTally(), lead: newLeadTally(), wins: newWinTally(),
@@ -851,24 +929,31 @@ function rateVs(s, id, keep) {
   return n ? w / n : null;
 }
 // Win rate against other themes. A variant's games against its own theme are reported separately.
-const crossRate = (s, id) => rateVs(s, id, op => !sameTheme(id, op));
+// Games against Leader decks are reported apart (vsLeaders) and never count here.
+const crossRate = (s, id) => rateVs(s, id, op => !sameTheme(id, op) && !ENTRY[op].leader);
 
 function analyze(s) {
-  const decks = s.ids.filter(id => s.played[id]).map(id => {
+  const decks = s.rows.filter(id => s.played[id]).map(id => {
     const all = Object.entries(s.grid[id] ?? {}).map(([op, [w, n]]) => [op, w / n]).sort((a, b) => b[1] - a[1]);
-    const m = all.filter(([op]) => !sameTheme(id, op));
+    const m = all.filter(([op]) => !sameTheme(id, op) && !ENTRY[op].leader);
+    const vsLeaders = rateVs(s, id, op => op !== id && ENTRY[op].leader);
     const rate = crossRate(s, id);
     const favored = m.filter(x => x[1] > FAVORED).length, unfavored = m.filter(x => x[1] < UNFAVORED).length;
     let verdict = { kind: 'ok', label: 'Healthy', why: 'Has matchups it wins and matchups it loses.' };
-    if (rate < 0.45 || (favored === 0 && rate < 0.5)) verdict = { kind: 'weak', label: 'Underpowered', why: favored === 0 ? 'No favored matchup: weak to everything.' : 'Overall win rate under 45%.' };
+    // A Leader deck is meant to beat the starters: it only has to clear its target.
+    if (ENTRY[id].leader) verdict = rate >= LEADER_TARGET
+      ? { kind: 'ok', label: 'On target', why: `Wins ${pct(rate)} against the starters (target ${pct(LEADER_TARGET)}+).` }
+      : { kind: 'weak', label: 'Below target', why: `Wins only ${pct(rate)} against the starters: a Leader deck should win ${pct(LEADER_TARGET)}+.` };
+    else if (rate < 0.45 || (favored === 0 && rate < 0.5)) verdict = { kind: 'weak', label: 'Underpowered', why: favored === 0 ? 'No favored matchup: weak to everything.' : 'Overall win rate under 45%.' };
     else if (rate > 0.55 || (unfavored === 0 && rate > 0.5)) verdict = { kind: 'strong', label: 'Overpowered', why: unfavored === 0 ? 'No unfavored matchup: strong against everything.' : 'Overall win rate over 55%.' };
     else if (favored === 0 || unfavored === 0) verdict = { kind: 'watch', label: 'Watch', why: favored === 0 ? 'No favored matchup.' : 'No unfavored matchup.' };
-    return { id, rate, favored, unfavored, even: m.length - favored - unfavored, best: m[0], worst: m.at(-1), matchups: m, siblings: all.filter(([op]) => sameTheme(id, op)), verdict };
+    return { id, rate, vsLeaders, favored, unfavored, even: m.length - favored - unfavored, best: m[0], worst: m.at(-1), matchups: m, siblings: all.filter(([op]) => sameTheme(id, op)), verdict };
   }).filter(d => d.matchups.length).sort((a, b) => b.rate - a.rate);
 
   // Variants grouped by theme, with how each does against its own theme's other variants.
-  const themes = s.scope !== 'variants' ? [] : DECKS.map(t => {
-    const vs = decks.filter(d => archOf(d.id) === t.id);
+  const byTheme = s.scope === 'variants' || s.scope === 'all'; // starters only: Leader decks stay out of theme and style tables
+  const themes = !byTheme ? [] : DECKS.map(t => {
+    const vs = decks.filter(d => archOf(d.id) === t.id && !ENTRY[d.id].leader);
     if (!vs.length) return null;
     const top = Math.max(...vs.map(d => d.rate));
     const variants = vs.map(d => {
@@ -884,12 +969,12 @@ function analyze(s) {
 
   // Variants grouped by play style: each style's pooled win rate against the other styles, and against each one.
   // Same-theme games are left out, as everywhere else.
-  const styles = s.scope !== 'variants' ? [] : Object.keys(STYLES).map(style => {
-    const members = decks.filter(d => ENTRY[d.id].style === style);
+  const styles = !byTheme ? [] : Object.keys(STYLES).map(style => {
+    const members = decks.filter(d => ENTRY[d.id].style === style && !ENTRY[d.id].leader);
     if (!members.length) return null;
     const pooled = keep => {
       let w = 0, n = 0;
-      for (const d of members) for (const [op, [ow, on]] of Object.entries(s.grid[d.id] ?? {})) if (!sameTheme(d.id, op) && keep(op)) { w += ow; n += on; }
+      for (const d of members) for (const [op, [ow, on]] of Object.entries(s.grid[d.id] ?? {})) if (!sameTheme(d.id, op) && !ENTRY[op].leader && keep(op)) { w += ow; n += on; }
       return n ? w / n : null;
     };
     const rate = pooled(op => ENTRY[op].style !== style);
@@ -906,7 +991,9 @@ function analyze(s) {
   const impact = cardImpact(s.cards);
   for (const d of DECKS) {
     if (!s.archPlayed[d.id]) continue;
-    for (const c of d.cards) {
+    // Leader decks also play their Leader card and what it makes (Vesper's OP Card).
+    const extra = hasLeaders(s.scope) ? [leaderCard(d.id), ...createdCards(d.id)].filter(Boolean) : [];
+    for (const c of [...d.cards, ...extra]) {
       const st = impact[c.cardId];
       const playRate = (st?.n ?? 0) / s.archPlayed[d.id];
       if (playRate < 0.15) rare.push(CARDS[c.cardId].displayName);
@@ -916,7 +1003,7 @@ function analyze(s) {
   }
   cards.sort((a, b) => b.delta - a.delta);
   return {
-    decks, themes, styles, cards, rare, snowball: snowballOf(s), paths: winPaths(s.wins ?? newWinTally(), s.ids),
+    decks, themes, styles, cards, rare, snowball: snowballOf(s), paths: winPaths(s.wins ?? newWinTally(), s.rows),
     avgTurns: s.turns / (s.games || 1),
     firstRate: s.firstWins / (s.decided || 1),
     noise: 1.96 * Math.sqrt(0.25 / Math.max(1, s.gamesPer)), // 95% interval on one matchup
@@ -931,7 +1018,7 @@ function snowballOf(s) {
     : x > SNOWBALL_TARGET[1] ? { kind: 'weak', label: 'Snowbally', why: `${who} ahead at turn ${SNOWBALL_TURN} wins ${pct(x)}: an early lead decides too many games.` }
     : x < SNOWBALL_TARGET[0] ? { kind: 'watch', label: 'Swingy', why: `${who} ahead at turn ${SNOWBALL_TURN} wins only ${pct(x)}: the early turns barely matter.` }
     : { kind: 'ok', label: 'Back and forth', why: `${who} ahead at turn ${SNOWBALL_TURN} wins ${pct(x)}: leads matter but can be overturned.` };
-  const decks = s.ids.filter(id => t.lead[id] || t.behind[id]).map(id => ({
+  const decks = s.rows.filter(id => t.lead[id] || t.behind[id]).map(id => ({
     id, lead: t.lead[id] ?? {}, behind: t.behind[id] ?? {}, verdict: judge(rate(t.lead[id]?.[SNOWBALL_TURN]), 'This deck'),
   })).sort((a, b) => (rate(b.lead[SNOWBALL_TURN]) ?? 0) - (rate(a.lead[SNOWBALL_TURN]) ?? 0));
   return {
@@ -963,7 +1050,7 @@ function toMarkdown(results, st = null, mull = null, guide = null) {
     for (const r of st.rows) out.push(`| ${archName(r.id)} | ${r.name} | ${(r.rate * 100).toFixed(1)}% | ${r.worst ? `${archName(r.worst[0])} ${pct(r.worst[1])}` : '–'} | ${r.verdict.label} |`);
     out.push('');
   }
-  for (const s of [results.archetypes, results.variants]) if (s?.report) out.push(...runMarkdown(s));
+  for (const s of [results.archetypes, results.variants, results.leaders, results.all]) if (s?.report) out.push(...runMarkdown(s));
   if (mull?.report) out.push(...mulliganMarkdown(mull));
   if (guide) out.push(...guideMarkdown(guide));
   return out.join('\n');
@@ -1034,15 +1121,19 @@ function mulliganReport(m) {
 
 function runMarkdown(s) {
   const r = s.report;
-  const variants = s.scope === 'variants';
+  const variants = s.scope === 'variants' || s.scope === 'all'; // has the theme and style tables
   const h3 = title => `### ${title}`;
   const out = [];
-  out.push(variants ? '## Every starter variant' : '## Archetype pools', '');
+  const leaders = s.scope === 'leaders';
+  out.push(s.scope === 'all' ? '## All decks' : leaders ? '## Leader decks' : variants ? '## Every starter variant' : '## Archetype pools', '');
   out.push(`Generated ${s.finishedAt.toISOString()} by the Balance lab. ${s.games} AI-vs-AI games, ${s.gamesPer} per matchup${s.partial ? ' (stopped early, so some matchups are incomplete)' : ''}.`);
-  if (variants) out.push(`All ${s.ids.length} starter variants, each against every other theme's variants and against its own theme's other variants. Overall rates count only games against other themes.`);
+  if (s.scope === 'variants') out.push(`All ${s.ids.length} starter variants, each against every other theme's variants and against its own theme's other variants. Overall rates count only games against other themes.`);
+  if (s.scope === 'all') out.push(`Every deck against every deck: all ${variantEntries.length} starter variants and all ${leaderEntries.length} Leader decks. A starter's Overall counts its games against other themes' starters; a Leader deck's counts its games against the starters (target ${pct(LEADER_TARGET)}+). Games against Leader decks are under vs Leaders.`);
+  if (leaders) out.push(`Each of the ${s.rows.length} Leader decks (src/data/leaders.js) against all ${variantEntries.length} starter variants, its own genre's included, and against every other Leader deck. Overall counts the games against the starters: target ${pct(LEADER_TARGET)} or more each, with Vesper Ace's deck the strongest. Games against Leader decks are under vs Leaders.`);
   out.push(`Average length ${r.avgTurns.toFixed(1)} turns · first player wins ${pct(r.firstRate)} · draws ${s.draws} · one matchup's 95% noise ±${Math.round(r.noise * 100)}%.`, '');
-  out.push(h3('Balance check'), '', '| Deck | Overall | Favored (>55%) | Even | Unfavored (<45%) | Best | Worst | Spread | Verdict |', '|---|---|---|---|---|---|---|---|---|');
-  for (const d of r.decks) out.push(`| ${label(d.id)} | ${(d.rate * 100).toFixed(1)}% | ${d.favored} | ${d.even} | ${d.unfavored} | ${label(d.best[0])} ${pct(d.best[1])} | ${label(d.worst[0])} ${pct(d.worst[1])} | ${pct(d.best[1] - d.worst[1])} | ${d.verdict.label}: ${d.verdict.why} |`);
+  const vsL = hasLeaders(s.scope);
+  out.push(h3('Balance check'), '', `| Deck | Overall |${vsL ? ' vs Leaders |' : ''} Favored (>55%) | Even | Unfavored (<45%) | Best | Worst | Spread | Verdict |`, `|---|---|${vsL ? '---|' : ''}---|---|---|---|---|---|---|`);
+  for (const d of r.decks) out.push(`| ${label(d.id)} | ${(d.rate * 100).toFixed(1)}% |${vsL ? ` ${d.vsLeaders != null ? pct(d.vsLeaders) : '–'} |` : ''} ${d.favored} | ${d.even} | ${d.unfavored} | ${label(d.best[0])} ${pct(d.best[1])} | ${label(d.worst[0])} ${pct(d.worst[1])} | ${pct(d.best[1] - d.worst[1])} | ${d.verdict.label}: ${d.verdict.why} |`);
   if (variants) {
     out.push('', h3('Within each theme'), '', '| Theme | Variant | vs other themes | Theme average | vs own theme | Head to head | Verdict |', '|---|---|---|---|---|---|---|');
     for (const t of r.themes) for (const v of t.variants) {
@@ -1060,9 +1151,9 @@ function runMarkdown(s) {
   out.push('', h3('How decks win'), '', `Turns count both players' turns, like the turn counter in a match. "Fastest 10%" is the turn by which a tenth of those wins were over; objective wins that early before turn ${FAST_OBJECTIVE_TURN} are flagged.`, '',
     '| Deck | Wins | By HP | By objective | Win turn: median | fastest 10% | Objective win: median | fastest 10% | fastest | Verdict |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const p of r.paths) out.push(`| ${label(p.id)} | ${p.wins} | ${pct(p.byHp)} | ${p.byObjective ? `${pct(p.byObjective)} (${OBJECTIVES[p.objective].name})` : '–'} | ${turn(p.median)} | ${turn(p.fast)} | ${turn(p.objMedian)} | ${turn(p.objFast)} | ${turn(p.objFastest)} | ${p.verdict.label}: ${p.verdict.why} |`);
-  const ids = s.ids;
-  out.push('', h3("Matchups (row deck's win rate vs column deck)"), '', `| | ${ids.map(id => ENTRY[id].name).join(' | ')} |`, `|---|${ids.map(() => '---').join('|')}|`);
-  for (const row of ids) out.push(`| **${label(row)}** | ${ids.map(c => (row === c ? '·' : s.grid[row]?.[c] ? pct(s.grid[row][c][0] / s.grid[row][c][1]) : '–')).join(' | ')} |`);
+  const cols = SCOPES[s.scope].cols;
+  out.push('', h3("Matchups (row deck's win rate vs column deck)"), '', `| | ${cols.map(id => ENTRY[id].name).join(' | ')} |`, `|---|${cols.map(() => '---').join('|')}|`);
+  for (const row of s.rows) out.push(`| **${label(row)}** | ${cols.map(c => (row === c ? '·' : s.grid[row]?.[c] ? pct(s.grid[row][c][0] / s.grid[row][c][1]) : '–')).join(' | ')} |`);
   const sb = r.snowball;
   const cellPct = c => (c ? pct(c[0] / c[1]) : '–');
   out.push('', h3('Snowball check'), '', `${sb.verdict.label}: ${sb.verdict.why} Target ${pct(SNOWBALL_TARGET[0])}–${pct(SNOWBALL_TARGET[1])}.`,

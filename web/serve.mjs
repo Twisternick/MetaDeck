@@ -38,6 +38,7 @@ import { createCardStats } from './server/card-stats.mjs';
 import { createLiveMeta } from './server/live-meta.mjs';
 import { createAssetStamps } from './server/asset-stamps.mjs';
 import { handleAccountApi, sessionToken } from './server/account-api.mjs';
+import { createSimulator } from './server/simulator.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const portArg = process.env.PORT || process.argv[2];
@@ -201,6 +202,11 @@ function clientIp(req) {
 // purchases and the admin tools. Checking the proxy headers too means a tunnel that rewrites the Host
 // header to localhost still can't hand these to the world.
 const fromThisMachine = req => loopback.has(req.socket.remoteAddress) && localHost(req.headers.host) && !proxied(req);
+// This machine or another device on its home network (a private address), not relayed by a proxy or tunnel:
+// the Balance lab's simulator download, for running its checks on a faster PC in the house.
+const privateAddress = a => /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) || /^(::1$|f[cd][0-9a-f]{2}:|fe80:)/i.test(a);
+const fromHomeNetwork = req => privateAddress(req.socket.remoteAddress ?? '') && !proxied(req);
+const simulator = createSimulator({ distDir: path.join(root, 'tools', 'sim-rs', 'dist'), allowed: fromHomeNetwork });
 
 function readBody(req, res, max, then) {
   const chunks = [];
@@ -433,6 +439,11 @@ const server = http.createServer((req, res) => {
     switch (pathname) {
       case '/api/meta-report':
         if (req.method === 'POST') saveReport(req, res); else res.writeHead(405, { Allow: 'POST' }).end();
+        return;
+      case '/api/simulator':
+        return simulator.info(req, res);
+      case '/api/simulator.zip':
+        if (req.method === 'GET' || req.method === 'HEAD') simulator.download(req, res); else res.writeHead(405, { Allow: 'GET, HEAD' }).end();
         return;
       case '/healthz':
         return health(res);
