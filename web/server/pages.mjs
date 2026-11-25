@@ -41,7 +41,11 @@ function parseReport(markdown) {
   const lists = DECKS.flatMap(deck => starterDecks(deck.id).map(s => ({ deck, starter: s, label: `${s.name} (${deck.name})` })));
   // A row's deck or list, by its label in the report.
   const subject = label => DECKS.find(d => d.name === label) ?? lists.find(l => l.label === label);
-  const balance = rows(section('Balance check')).slice(1).map(r => ({ of: subject(r[0]), overall: parseFloat(r[1]), best: r[5], worst: r[6] }))
+  // Columns by their header: reports with Leader decks add a "vs Leaders" column after Overall.
+  const [balanceHead = [], ...balanceRows] = rows(section('Balance check'));
+  const col = name => balanceHead.findIndex(h => h === name || h.startsWith(`${name} (`));
+  const [bestAt, worstAt] = [col('Best'), col('Worst')];
+  const balance = balanceRows.map(r => ({ of: subject(r[0]), overall: parseFloat(r[1]), best: r[bestAt], worst: r[worstAt] }))
     .filter(r => r.of && Number.isFinite(r.overall));
   const byOverall = (a, b) => b.overall - a.overall;
   const listRows = balance.filter(r => r.of.starter).map(r => ({ ...r.of, name: r.of.starter.name, overall: r.overall, best: r.best, worst: r.worst }));
