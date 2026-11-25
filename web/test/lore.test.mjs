@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DECKS, CARDS } from '../src/data/index.js';
-import { HEROES, FLAVOR, flavorOf } from '../src/data/lore.js';
+import { WORLD, HEROES, FLAVOR, flavorOf } from '../src/data/lore.js';
 
 test('every card and token has a flavor line, and every line belongs to a card', () => {
   for (const id of Object.keys(CARDS)) assert.ok(FLAVOR[id], `${id} has no flavor`);
@@ -14,6 +14,13 @@ test('every deck has a hero whose ties point at other decks', () => {
     const hero = HEROES[deck.id];
     assert.ok(hero?.name && hero.bio.length && hero.quote, `${deck.id} has no hero`);
     for (const t of hero.ties) assert.ok(ids.has(t.deck) && t.deck !== deck.id, `${deck.id} ties to ${t.deck}`);
+  }
+});
+
+test('every chapter of the story has a title, a contents line and 5 to 8 paragraphs', () => {
+  for (const c of WORLD.chapters) {
+    assert.ok(c.title && c.teaser, `chapter ${c.title} needs a title and a teaser`);
+    assert.ok(c.text.length >= 5 && c.text.length <= 8, `${c.title} has ${c.text.length} paragraphs`);
   }
 });
 

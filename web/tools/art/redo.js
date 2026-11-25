@@ -10,6 +10,9 @@ export const REDO_REASONS = {
   unclear: { label: 'Hard to understand', fix: 'Show the idea of the card name plainly, so it reads at a glance.' },
   theme: { label: 'Theme rework', fix: 'Follow the art style above, not the look of earlier images from this deck.' },
   clear: { label: 'Not transparent', fix: 'Keep the background fully transparent: no haze, tint or glowing square behind the icon.' },
+  anatomy: { label: 'Bad anatomy', fix: 'Every person has exactly two arms, two legs and five-fingered hands; count them before finishing.' },
+  logo: { label: 'Brand logo', fix: 'Remove every real brand mark: no swooshes, ticks, stripes or maker names on kits, shoes or gear. Use only the team\'s plain gold star crest.' },
+  story: { label: 'Story update', fix: 'Show the moment from the card\'s story exactly as described.' },
 };
 
 export const REDO = {
@@ -146,6 +149,37 @@ export const REDO = {
   'cards/FIG_M03_FramePerfectStriker': { why: 'twin', bytes: 126326, note: 'Same open palm toward the camera as Counter Specialist and Grand Master.' },
   'cards/HOR_M11_LastBulletGuard': { why: 'twin', bytes: 84328, note: 'Same man behind a steel shield as Safe Room Keeper.' },
   'cards/HOR_M22_AsylumWarden': { why: 'twin', bytes: 96100, note: 'Another figure holding a steel shield, like Safe Room Keeper.' },
+
+  // Audit of 2026-11-24.
+  'cards/CTY_M02_TaxClerk': { why: 'anatomy', bytes: 76242, note: 'The clerk has three arms: one at his glasses, one holding the scroll, one resting on the desk.' },
+  'cards/HOR_M09_RelentlessPursuer': { why: 'ip', bytes: 130854, note: 'A huge stalker in a long trench coat (Mr. X from Resident Evil) wearing a cracked white hockey-style mask (Jason).' },
+  'cards/CTY_M04_HousingPlanner': { why: 'theme', bytes: 107512, note: 'Kip is drawn as a big-headed chibi toy with red hair, not the same miniature as the others or the Kip on Skyscraper.' },
+  'cards/STR_S02_TradeAgreement': { why: 'story', bytes: 127154, note: 'Two generic leaders; the card now shows the estranged brothers Ivo Kestrel and Bram Hollis.' },
+  'cards/SPO_M02_BenchDefender': { why: 'logo', bytes: 74960, note: 'Swoosh on the jersey.' },
+  'cards/SPO_M03_Playmaker': { why: 'logo', bytes: 73198, note: 'Swooshes on the pants and the towel.' },
+  'cards/SPO_M05_StarStriker': { why: 'logo', bytes: 85818, note: 'Swoosh on the boot.' },
+  'cards/SPO_M21_Underdog': { why: 'logo', bytes: 75450, note: 'Swoosh on the jersey.' },
+  'cards/SPO_M06_TeamCaptain': { why: 'logo', bytes: 63766, note: 'Swoosh on the jersey.' },
+  'cards/SPO_M07_GoalkeeperAnchor': { why: 'logo', bytes: 79720, note: 'Swoosh on the keeper shirt.' },
+  'cards/SPO_M08_ClutchSpecialist': { why: 'logo', bytes: 96324, note: 'Maker names on the stick and gloves.' },
+  'cards/SPO_M22_Midfielder': { why: 'logo', bytes: 85264, note: 'Swoosh on the shorts.' },
+  'cards/SPO_M11_MVPContender': { why: 'logo', bytes: 78516, note: 'Swooshes on the jersey and pants.' },
+  'cards/SPO_M12_DefenseCoordinator': { why: 'logo', bytes: 73760, note: 'Swooshes on the jacket and jerseys.' },
+  'cards/SPO_M13_OvertimeRunner': { why: 'logo', bytes: 76538, note: 'Swooshes on the spikes.' },
+  'cards/SPO_S01_FastBreak': { why: 'logo', bytes: 72112, note: 'Swoosh on the jersey.' },
+  'cards/SPO_S03_PepTalk': { why: 'logo', bytes: 78644, note: 'Swoosh on the coach\'s jacket.' },
+  'cards/SPO_S05_PowerPlay': { why: 'logo', bytes: 84904, note: 'Swoosh and maker marks on the jersey and stick.' },
+  'cards/SPO_S04_TeamSynergy': { why: 'logo', bytes: 77448, note: 'Swooshes on the jerseys and headbands.' },
+  'cards/SPO_S13_Substitution': { why: 'logo', bytes: 72502, note: 'Swoosh on the jersey.' },
+  'cards/SPO_S11_HalftimeSpeech': { why: 'logo', bytes: 72986, note: 'Swooshes on the jerseys.' },
+  'cards/SPO_M15_HallOfFamer': { why: 'logo', bytes: 118582, note: 'Swooshes on the shoes.' },
+  'cards/token_benchwarmer': { why: 'logo', bytes: 100238, note: 'Swooshes on the cleats.' },
+  'cards/SPO_M01_RookieProspect': { why: 'logo', bytes: 93452, note: 'Swoosh and maker name on the jersey, swooshes on the gloves.' },
+  'cards/SPO_M17_StarQuarterback': { why: 'logo', bytes: 93008, note: 'Swoosh on the pants and a maker mark on the helmet.' },
+  'cards/SPO_S06_DefensiveFormation': { why: 'logo', bytes: 90382, note: 'Swooshes on the linemen\'s gloves.' },
+  'cards/SPO_S07_InjuryReserve': { why: 'logo', bytes: 82882, note: 'Swoosh on the jersey shoulder.' },
+  'cards/SPO_S14_HailMary': { why: 'logo', bytes: 61254, note: 'Swoosh on the quarterback\'s chest.' },
+  'cards/SPO_S09_OvertimePush': { why: 'logo', bytes: 90950, note: 'Swoosh on a background jersey and a maker mark on the facemask.' },
 };
 
 // Decks whose whole art style needs reworking. Every image drawn in that style is flagged, tokens included.

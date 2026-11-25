@@ -108,7 +108,8 @@ export const DECK_STYLE = {
     + 'Show the idea through what happens, not a face: full-body action, wide shots of the play, the ball or gear up close, '
     + 'the bench, the sideline or the scoreboard moment. Mix sports (soccer, American football, basketball, hockey, baseball) '
     + 'and players of different ages and builds. No shouting face close-ups, and never the same pose twice. '
-    + 'Plain kits, shoes and gear with no brand logos, swooshes or stripes that read as a real brand.',
+    + 'Every kit, jacket, shoe, glove, helmet and stick is unbranded: where a maker\'s logo would sit, put only the team crest, '
+    + 'a small plain gold star. No swooshes, ticks, three-stripe marks, maker names or any real sportswear or equipment brand.',
   Strategy: 'Bold vintage war-poster illustration: flat geometric shapes, a palette of navy, blue #4364a8, cream and a touch of red, '
     + 'printed paper grain and halftone, heroic low angle, banners and silhouetted armies. Plain sky blocks behind the subject: '
     + 'no sunburst rays and no real-world flags, insignia or political symbols.',
@@ -283,6 +284,7 @@ const FAMILY = [
   'One clear focal subject, readable even as a small thumbnail: strong silhouette, clear contrast from the background.',
   'Original design, not based on any existing game, film, franchise or artist.',
   'No text, letters, numbers or logos. No card frame, border or watermark.',
+  'Correct anatomy: every person has exactly two arms, two legs and five-fingered hands.',
 ].join(' ');
 
 const KEYWORD_POSE = {
@@ -340,7 +342,7 @@ Object.assign(SUBJECT_NOTE, {
 // 2026-11-23). Each gets a concrete, distinct scene so a redraw doesn't land on the same picture again.
 Object.assign(SUBJECT_NOTE, {
   FPS_M12_RespawnSpecialist: 'Draw a soldier sliding down a fast-rope from a hovering helicopter, dropping straight back into the fight.',
-  HOR_M09_RelentlessPursuer: 'Draw a towering stitched figure in a rain-soaked trench coat and a cracked porcelain mask, dragging a chain down a long corridor.',
+  HOR_M09_RelentlessPursuer: 'Draw a tall, thin, faceless figure wrapped head to toe in peeling strips of old floral wallpaper, a heavy ring of rusty keys hanging from its belt, walking (never running) down a long basement corridor toward the camera. No coat, no mask, no helmet.',
   HOR_M22_AsylumWarden: 'Draw a hulking asylum orderly in a stained white uniform dragging a rattling ring of keys and a straitjacket down a ward corridor. No shield or door.',
   HOR_M11_LastBulletGuard:'Draw a lone guard sitting slumped against a door, holding up a single bullet between two fingers, an empty revolver in the other hand. No shield.',
   HOR_M24_Necromancer:'Draw a gaunt necromancer in a bone-trimmed robe raising both hands over an open grave as skeletons claw up out of the soil.',
@@ -392,8 +394,9 @@ const LOOKS = {
   rhea: 'a woman racer with a messy brown ponytail and sunglasses pushed up on her head, in a mud-flecked red-and-white chevron race suit',
   rook: 'a young street fighter with spiky dark hair streaked white, a bandage on one cheek, an orange-and-black hooded jacket, a gold chain and fingerless gloves',
   marcus: 'a curly-haired athlete in a green and white jersey with eye black under his eyes',
-  kestrel: 'a stern bearded marshal in grey plate armour with a red collar',
-  hollis: 'a bearded governor in a teal and gold coat with a fur collar',
+  // Ivo Kestrel and Bram Hollis are brothers, with the same face in their portraits; only their clothes differ.
+  kestrel: 'a stern man with swept-back dark brown hair, a full dark brown beard, a heavy brow and a square jaw, in grey plate armour with a red collar',
+  hollis: 'a man with swept-back dark brown hair, a full dark brown beard, a heavy brow and a square jaw, in a teal and gold coat with a fur collar',
   vesper: 'a white-haired woman wearing a crown of playing cards and a high collar of red-and-white cards, red marks under one eye',
 };
 
@@ -445,9 +448,10 @@ const STORY_SCENE = {
   STR_M25_FieldMarshal: `A field marshal leaning over a war map table, pointing firmly at the map and arguing with ${LOOKS.kestrel}.`,
   STR_M08_DiplomacyEnvoy: 'An envoy carrying a sealed treaty scroll along a road of closed city gates; only the last gate, teal and gold, stands open.',
   STR_S14_FortressWalls: 'Massive fortress walls standing firm on a ridge, while a low purple-grey fog creeps along their base and seeps into the cracks.',
+  STR_S02_TradeAgreement: `Two brothers with the same face shaking hands stiffly over a treaty on a table, each looking away from the other: on the left ${LOOKS.kestrel}; on the right ${LOOKS.hollis}.`,
   CTY_M24_RealEstateMogul: 'A smug mogul in a teal and gold coat with a big ring of keys, standing on a city rooftop and gesturing at a cluster of tiny grassy floating islands in the sky, each with a small teal flag planted on it. No signs or writing.',
   CTY_M01_TownArchitect: 'An architect at a café table sketching a street plan on a paper napkin, the finished city of teal roofs and gold domes rising behind them.',
-  CTY_M04_HousingPlanner: 'A kind housing planner handing house keys to a line of newcomers from different worlds: a knight, a rain-soaked soldier, a racer and a blocky pixel-art kid with spiky brown hair and a long-tailed red headband (no cap or hat).',
+  CTY_M04_HousingPlanner: `A kind housing planner handing house keys to a line of newcomers from different worlds, all painted miniatures of the same scale and finish: a knight, a rain-soaked soldier, a racer, and ${LOOKS.kip}.`,
   CTY_M16_StreetVendor: 'A cheerful street vendor\'s cart piled with red potion bottles, glowing spotted mushrooms and stacked military ration tins.',
   CTY_S15_CityCurfew: 'Huge city gates swinging shut at dusk as a wall of grey fog rolls toward them, guards hurrying the last citizens inside.',
   CTY_S10_LandmarkConstruction: `A giant monument shaped like a single playing card being unveiled in a city square, ${LOOKS.vesper} cutting the ribbon with golden scissors.`,
