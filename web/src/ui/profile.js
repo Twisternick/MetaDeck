@@ -78,6 +78,7 @@ async function fetchJson(path) {
 // Friends, blocks and reports (server/social.mjs), match history and the ranked leaderboard.
 export const friendsList = () => fetchJson('friends');
 export const matchHistory = () => fetchJson('history');
+export const myStats = ({ days, source, deck }) => fetchJson(`mystats?${new URLSearchParams({ days, source, ...(deck ? { deck } : {}) })}`);
 export const leaderboard = () => fetchJson('leaderboard');
 export const addFriend = name => manage('friend', { name });
 export const removeFriend = name => manage('unfriend', { name });

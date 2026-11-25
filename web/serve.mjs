@@ -383,11 +383,16 @@ function health(res) {
 //   POST /api/admin/reports { resolved }   resolve { id }   rename { from, to }   ban { name, on }
 //   POST /api/admin/founders   founder { name, on }   resetfounders
 //   POST /api/admin/feedback { resolved }   feedbackdone { id }
+//   POST /api/admin/grantdeck { account, name, archetype, cards }
 function admin(req, res, route) {
   if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }).end(); return; }
   if (!isAdmin(req)) return json(res, 403, { ok: false, reason: 'Admin only, from this machine.' });
   readBody(req, res, 4096, body => {
     if (route === 'ping') return json(res, 200, { ok: true });
+    if (route === 'grantdeck') {
+      const r = accounts.grantDeck(body?.account, body ?? {});
+      return json(res, r.status ?? 200, r);
+    }
     // Moderation (tools/moderate.mjs).
     if (route === 'reports') return json(res, 200, { ok: true, reports: social.reports({ resolved: body?.resolved === true }) });
     if (route === 'resolve') return json(res, 200, { ok: social.resolveReport(body?.id) });

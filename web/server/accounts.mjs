@@ -18,8 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { openDb, transaction } from './db.mjs';
-import { normalizeProfile, runOp, FOUNDER, makeFounder, unmakeFounder } from '../src/data/economy.js';
-import { CARDS, MAX_COPIES } from '../src/data/index.js';
+import { normalizeProfile, runOp, FOUNDER, makeFounder, unmakeFounder, missingCards } from '../src/data/economy.js';
+import { CARDS, MAX_COPIES, deckErrors } from '../src/data/index.js';
 import { offensiveName } from './names.mjs';
 
 const scrypt = promisify(crypto.scrypt);
@@ -81,7 +81,10 @@ export function createAccounts({ file = null, legacy = null, now = () => new Dat
       ON CONFLICT(key) DO UPDATE SET name = excluded.name, salt = excluded.salt, hash = excluded.hash,
       recovery = excluded.recovery, profile = excluded.profile, birth_year = excluded.birth_year,
       rating = excluded.rating, rd = excluded.rd, vol = excluded.vol, rank = excluded.rank, banned = excluded.banned`),
-    userMatches: db.prepare('SELECT at, kind, deck0, deck1, winner, turns, seconds, ending, p0 = ? AS seat0 FROM matches WHERE p0 = ? OR p1 = ? ORDER BY at'),
+    // With the player's own side's card log (match_cards), where the match has one.
+    userMatches: db.prepare(`SELECT m.at, m.kind, m.deck0, m.deck1, m.winner, m.turns, m.seconds, m.ending, m.p0 = ? AS seat0, c.first, c.cards
+      FROM matches m LEFT JOIN match_cards c ON c.match = m.id AND c.seat = (CASE WHEN m.p0 = ? THEN 0 ELSE 1 END)
+      WHERE m.p0 = ? OR m.p1 = ? ORDER BY m.at, m.id`),
     userEvents: db.prepare('SELECT at, name, data FROM events WHERE user = ? ORDER BY at'),
     delUser: db.prepare('DELETE FROM users WHERE key = ?'),
     forgetMatches0: db.prepare('UPDATE matches SET p0 = NULL WHERE p0 = ?'),
@@ -334,7 +337,9 @@ export function createAccounts({ file = null, legacy = null, now = () => new Dat
         exported: now().toISOString(),
         account: { name: user.name, created: user.created, birthYear: user.birthYear, hasRecoveryCode: !!user.recovery, devicesSignedIn: devices(user.key) },
         profile: profileOf(user),
-        matches: q.userMatches.all(user.key, user.key, user.key).map(({ seat0, ...m }) => ({ ...m, you: seat0 ? 0 : 1 })),
+        matches: q.userMatches.all(user.key, user.key, user.key, user.key).map(({ seat0, first, cards, ...m }) => ({
+          ...m, you: seat0 ? 0 : 1, ...(cards ? { wentFirst: !!first, cards: JSON.parse(cards) } : {}),
+        })),
         events: q.userEvents.all(user.key).map(e => ({ ...e, data: e.data ? JSON.parse(e.data) : null })),
         feedback: q.userFeedback.all(user.key),
       };
@@ -373,6 +378,31 @@ export function createAccounts({ file = null, legacy = null, now = () => new Dat
       return res.ok ? res.out : null;
     },
     recordOnline(account, result) { return this.recordResult(account, { ...result, online: true }); },
+
+    // Admin-issued decks live in the recipient's profile and come with any missing copies.
+    grantDeck(name, { name: deckName, archetype, cards } = {}) {
+      const user = typeof name === 'string' ? getUser(key(name)) : null;
+      if (!user) return { ok: false, status: 404, reason: 'Account not found.' };
+      deckName = typeof deckName === 'string' ? deckName.trim() : '';
+      if (!deckName || deckName.length > 40) return { ok: false, status: 400, reason: 'Deck names need 1–40 characters.' };
+      if (!Array.isArray(cards) || cards.some(id => typeof id !== 'string')) {
+        return { ok: false, status: 400, reason: 'Expected a list of card IDs.' };
+      }
+      const errors = deckErrors(archetype, cards);
+      if (errors.length) return { ok: false, status: 400, reason: errors.join(' ') };
+      const p = profileOf(user);
+      const assigned = p.assignedDecks ?? [];
+      const existing = assigned.find(deck => deck.name === deckName);
+      const deck = { id: existing?.id ?? crypto.randomUUID(), archetype, name: deckName, cards: [...cards] };
+      const missing = missingCards(p, cards);
+      for (const { id, need } of missing) {
+        const copies = (p.cards[id] ??= { n: 0, p: 0, h: 0 });
+        copies.n += need;
+      }
+      p.assignedDecks = existing ? assigned.map(d => d.id === existing.id ? deck : d) : [...assigned, deck];
+      put(user);
+      return { ok: true, account: user.name, deck, copiesAdded: missing.reduce((total, card) => total + card.need, 0) };
+    },
 
     // Admin: add currency to an account (tools/grant.mjs); `holo` turns the whole collection into full
     // sets of hologram copies. Returns the new balances, or null.

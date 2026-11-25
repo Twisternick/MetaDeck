@@ -3654,6 +3654,65 @@ select.acct-input { appearance: auto; }
 .friend-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; gap: 6px; padding: 8px; border-radius: 12px;
   background: rgba(14,17,38,.97); border: 1px solid var(--stroke-2); box-shadow: 0 12px 30px rgba(0,0,0,.55); }
 
+/* Profile → My stats: filters, win rate tiles, the matchup grid and the player's own mulligan guide
+   (src/ui/card-stats-table.js, styled here too because the game doesn't load pages.css). */
+.my-stats section { margin-bottom: 24px; }
+.my-stats.refreshing { opacity: .6; pointer-events: none; transition: opacity .15s var(--ease-out); }
+.my-stats-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.my-stats .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg-1); border: 1px solid var(--stroke); }
+.my-stats .seg button { font: 700 15px var(--tech); letter-spacing: .03em; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: color .2s, background .2s; }
+.my-stats .seg button:hover { color: var(--text); }
+.my-stats .seg button[aria-pressed="true"] { color: var(--accent-ink); background: linear-gradient(180deg, #ffd56a, var(--accent)); box-shadow: 0 4px 16px rgba(255, 197, 61, .3); }
+.my-stats-empty { max-width: 560px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.stat-tile { --deck: var(--accent); display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--radius); background: rgba(14,17,38,.75); border: 1px solid var(--stroke-2); }
+.stat-tile.good { --deck: var(--good); }
+.stat-tile.bad { --deck: var(--bad); }
+.stat-tile.muted { --deck: var(--dim); }
+.stat-tile-label { font: 700 13px var(--tech); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.stat-tile-num { font: 700 34px/1.1 var(--tech); font-variant-numeric: tabular-nums; }
+.stat-tile.good .stat-tile-num, .stat-tile.bad .stat-tile-num { color: var(--deck); text-shadow: 0 0 18px color-mix(in srgb, var(--deck) 45%, transparent); }
+.stat-tile .deck-rate-bar { grid-column: auto; }
+.my-stats .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--stroke-2); background: rgba(14,17,38,.75); }
+.my-stats table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.my-stats th, .my-stats td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--stroke); }
+.my-stats thead th { font: 700 13px var(--tech); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: rgba(255,255,255,.03); white-space: nowrap; }
+.my-stats tbody tr:last-child > * { border-bottom: 0; }
+.my-stats td small { color: var(--muted); font-weight: 500; font-size: 11px; }
+.my-stats td.good { color: var(--good); background: rgba(52, 245, 162, .07); }
+.my-stats td.bad { color: var(--bad); background: rgba(255, 77, 109, .07); }
+.my-stats td.muted { color: var(--dim); }
+.my-matchups td, .my-matchups thead th { text-align: center; font: 700 15px var(--tech); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.my-matchups thead th:first-child { text-align: left; }
+.my-matchups th.vs .emblem { font-size: 22px; }
+.my-matchups tbody th { box-shadow: inset 3px 0 0 var(--deck); }
+.my-matchups td.all { border-left: 1px solid var(--stroke); }
+.my-deck { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
+.my-deck .emblem { font-size: 20px; }
+.my-guide-decks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.my-guide-deck { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 999px; cursor: pointer;
+  font: 700 14px var(--tech); color: var(--muted); background: rgba(14,17,38,.75); border: 1px solid var(--stroke-2);
+  transition: color .2s, border-color .2s, background-color .2s, box-shadow .2s; }
+.my-guide-deck .emblem { font-size: 18px; }
+.my-guide-deck:hover { color: var(--text); }
+.my-guide-deck[aria-pressed="true"] { color: var(--text); border-color: var(--deck); background-color: color-mix(in srgb, var(--deck) 18%, rgba(14,17,38,.9)); box-shadow: 0 0 16px -6px var(--deck); }
+.my-stats .seg button:focus-visible, .my-guide-deck:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.my-stats .card-stats-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.my-stats .card-stats-table td.cost { font: 700 17px var(--tech); color: var(--mana); text-align: center; }
+.my-stats .card-stats-table td.name { font-weight: 600; }
+.my-stats .card-stats-table td.name a { color: var(--text); text-decoration: none; }
+.my-stats .card-stats-table td.name a:hover { text-decoration: underline; }
+.my-stats .advice { display: inline-block; padding: 2px 10px; border-radius: 999px; font: 700 13px var(--tech); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; border: 1px solid var(--stroke); color: var(--muted); }
+.my-stats .advice-keep { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.my-stats .advice-swap { color: #ffd6dd; border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 18%, transparent); }
+.my-stats .advice-few { border-style: dashed; color: var(--dim); text-transform: none; font-weight: 600; }
+@media (max-width: 600px) {
+  .stat-tiles { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat-tile { padding: 10px; }
+  .stat-tile-label { font-size: 11px; letter-spacing: .5px; }
+  .stat-tile-num { font-size: 24px; }
+}
+
 .invites { display: grid; gap: 8px; margin: 12px 0; }
 .invite-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
   background: linear-gradient(120deg, color-mix(in srgb, var(--deck, var(--accent)) 18%, rgba(14,17,38,.92)), rgba(14,17,38,.9));
@@ -3692,6 +3751,8 @@ select.acct-input { appearance: auto; }
   .board-record { display: none; }
   .hub-rank { padding: 16px; }
   .rank-badge.big { font-size: 18px; }
+  .hub .col-tabs { width: 100%; gap: 2px; }
+  .hub .col-tab { flex: 1 1 0; min-width: 0; padding: 8px 4px; letter-spacing: .5px; }
 }
 
 /* ---------------------------------------------------------------- purchases */

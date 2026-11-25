@@ -11,6 +11,7 @@
 //   POST block { name } / unblock { name }
 //   POST report { name, reason, note }
 //   GET  history                      -> { matches (latest 50), decks (win rates), rank }
+//   GET  mystats?days=&source=&deck=  -> { total, decks (matchups, first/second), guide (mulligan guide) }: your own games only
 //   GET  leaderboard                  -> { players: the top 50 of this ranked season }
 //   POST seasonseen                   -> the end-of-season rewards notice has been shown
 //   GET  me                           -> { name, profile, info }, or 401 when signed out
@@ -76,10 +77,12 @@ export function handleAccountApi(req, res, route, ctx) {
     const rank = me && ctx.social ? ctx.social.rankOf(accounts.userForToken(token)) : null;
     return me ? send(res, 200, { ok: true, ...me, rank, country: ctx.country?.(req) ?? null, testPurchases: ctx.testPurchases(req) }) : send(res, 401, { ok: false, reason: 'Signed out.' });
   }
-  if (ctx.social && req.method === 'GET' && ['friends', 'history', 'leaderboard'].includes(route)) {
+  if (ctx.social && req.method === 'GET' && ['friends', 'history', 'mystats', 'leaderboard'].includes(route)) {
     const s = ctx.social;
+    const params = new URL(req.url, 'http://x').searchParams;
     const r = route === 'friends' ? s.friends(sessionToken(req))
       : route === 'history' ? s.history(sessionToken(req))
+      : route === 'mystats' ? s.myStats(sessionToken(req), { days: params.get('days'), source: params.get('source'), deck: params.get('deck') })
       : { ok: true, players: s.leaderboard() };
     return send(res, r.status ?? 200, r);
   }

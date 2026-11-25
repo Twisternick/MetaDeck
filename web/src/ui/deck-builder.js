@@ -17,15 +17,16 @@ const TYPE_FILTERS = ['All', 'Monster', 'Spell'];
 
 const byCost = (a, b) => a.cost - b.cost || (a.type === b.type ? 0 : a.type === 'Monster' ? -1 : 1) || a.displayName.localeCompare(b.displayName);
 
-// `deck` is an existing list to edit (a custom deck) or copy (a starter); without it the deck starts empty.
+// `deck` is a list to edit or copy. Without it the deck starts empty.
 export function deckBuilder(root, { archetype, deck = null, onBack, onPlay }) {
   removeFx();
   const arch = getDeck(archetype);
+  const copy = deck?.starter || deck?.assigned;
   const st = {
-    id: deck && !deck.starter ? deck.id : null,
-    name: deck ? (deck.starter ? `${deck.name} (copy)` : deck.name) : `My ${arch.name} deck`,
+    id: deck && !copy ? deck.id : null,
+    name: deck ? (copy ? `${deck.name} (copy)` : deck.name) : `My ${arch.name} deck`,
     cards: deck ? [...deck.cards] : [],
-    dirty: !!deck?.starter || !!deck?.imported,
+    dirty: !!copy || !!deck?.imported,
     filters: { q: '', type: 'All', cost: 'All' },
   };
   const pool = arch.cards.map(c => CARDS[c.cardId]).sort(byCost);

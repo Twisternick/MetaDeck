@@ -14,6 +14,7 @@
 import { rate, START } from './rating.mjs';
 import { applyResult, rollSeason, rankOf } from '../src/data/ranked.js';
 import { grantReward, founderTitle } from '../src/data/economy.js';
+import { createMyStats } from './my-stats.mjs';
 
 const MAX_FRIENDS = 200;
 const REPORTS_PER_DAY = 10;
@@ -58,6 +59,7 @@ export function createSocial({ accounts }) {
         AND json_extract(rank, '$.games') > 0
       ORDER BY json_extract(rank, '$.stars') DESC, rating DESC LIMIT ?`),
   };
+  const myStats = createMyStats({ db, now });
   const iso = (msAgo = 0) => new Date(now().getTime() - msAgo).toISOString();
   const blocked = (a, b) => !!q.blockedBy.get(a, b, b, a);
   const signedIn = token => accounts.userForToken(token);
@@ -225,6 +227,13 @@ export function createSocial({ accounts }) {
       });
       const decks = q.byDeck.all(me.key, me.key).map(d => ({ deck: d.deck, games: d.games, wins: d.wins ?? 0 }));
       return { ok: true, matches, decks, rank: publicRank(rankState(me)) };
+    },
+
+    // The player's own matchups, first/second and mulligan guide (server/my-stats.mjs): { days, source, deck }.
+    myStats(token, opts) {
+      const me = signedIn(token);
+      if (!me) return fail('Please sign in again.', 401);
+      return myStats(me.key, opts);
     },
   };
 }

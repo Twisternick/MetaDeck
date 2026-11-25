@@ -261,7 +261,7 @@ function menu() {
         }, 'Craft ', currency('dust'), ` ${dust}`) : null,
         h('button', {
           class: 'btn ghost small list-edit', onclick: e => { e.stopPropagation(); build(deck); },
-        }, deck.starter ? 'Copy & edit' : 'Edit')));
+        }, deck.starter || deck.assigned ? 'Copy & edit' : 'Edit')));
   };
 
   let browsing = false;
