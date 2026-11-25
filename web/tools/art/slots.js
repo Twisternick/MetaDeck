@@ -385,6 +385,24 @@ Object.assign(SUBJECT_NOTE, {
   CCG_M22_Netdecker: 'Draw a spindly robot built from cards copying a glowing deck list from a floating screen, cloned cards printing out of its chest. No hood.',
 });
 
+// The Search and Destroy cards: the image generator refuses bombs being planted or wired, so the bomb is drawn as
+// the match's objective device, a glowing canister on a painted target marker.
+const OBJECTIVE_DEVICE = 'a glowing green metal objective canister with a round countdown light ring, sitting on a painted target marker';
+Object.assign(SUBJECT_NOTE, {
+  FPS_W01_PlantTheBomb: `Draw a soldier in the rain kneeling to set down ${OBJECTIVE_DEVICE} on wet concrete, like a team placing the objective in a match. No explosives, wires, flames or weapons pointed at anyone.`,
+  FPS_W02_SiteAnchor: `Draw a broad soldier in heavy armour standing perfectly still, feet planted, guarding ${OBJECTIVE_DEVICE}, rain all around. Rifle held low across the chest.`,
+  FPS_W03_HoldTheSite: `Draw a squad crouched in a tight ring of shields and sandbags around ${OBJECTIVE_DEVICE}, rain falling, a searchlight sweeping overhead. Rifles held low.`,
+  FPS_W04_TickTock: `Draw a close-up of ${OBJECTIVE_DEVICE}, three of its ring segments lit, rain beading on its metal casing, a searchlight sweeping behind.`,
+  FPS_W05_BombTechnician: `Draw a calm technician in a padded suit and headset kneeling beside ${OBJECTIVE_DEVICE}, studying its panel of coloured cables with a small tool, rain falling. No explosion, nothing aimed at anyone.`,
+  token_bomb: `Draw ${OBJECTIVE_DEVICE} on wet concrete at night, rain falling, the searchlight passing over it. No explosion.`,
+});
+// Checkered Sprint is the red car crossing the line from behind; Slingshot Pass is the overtake itself.
+SUBJECT_NOTE.RAC_W03_SlingshotPass = 'Draw a side-on view along a straight: a sleek blue-and-white race car tucked inches behind a yellow one, swinging out of its slipstream to pass, with visible air-wake streaks between them. Not a red car, not seen from behind.';
+// Names the image generator refuses on sight; the prompt calls the card this instead.
+const PROMPT_NAME = { token_bomb: 'Objective Canister' };
+// Grandfather Clock is the clock; Midnight is the hour itself.
+SUBJECT_NOTE.HOR_W01_Midnight = 'Draw the view up a basement stairwell toward a small high window where a full moon shines in, as the bare bulbs along the stairs flicker out one by one. No clock anywhere.';
+
 // The heroes of the story (data/lore.js), as they look in their portraits, so a card can show them.
 const LOOKS = {
   aldren: 'a bearded knight with tousled brown hair and a scar on one cheek, in plate armour with a gold lion crest and a red cape',
@@ -449,6 +467,7 @@ const STORY_SCENE = {
   STR_M08_DiplomacyEnvoy: 'An envoy carrying a sealed treaty scroll along a road of closed city gates; only the last gate, teal and gold, stands open.',
   STR_S14_FortressWalls: 'Massive fortress walls standing firm on a ridge, while a low purple-grey fog creeps along their base and seeps into the cracks.',
   STR_S02_TradeAgreement: `Two brothers with the same face shaking hands stiffly over a treaty on a table, each looking away from the other: on the left ${LOOKS.kestrel}; on the right ${LOOKS.hollis}.`,
+  STR_W01_DeclareConquest: `${LOOKS.kestrel}, signing a conquest order at a huge war map table without looking up from the map, little flags across it, an army waiting on the ridge behind him.`,
   CTY_M24_RealEstateMogul: 'A smug mogul in a teal and gold coat with a big ring of keys, standing on a city rooftop and gesturing at a cluster of tiny grassy floating islands in the sky, each with a small teal flag planted on it. No signs or writing.',
   CTY_M01_TownArchitect: 'An architect at a café table sketching a street plan on a paper napkin, the finished city of teal roofs and gold domes rising behind them.',
   CTY_M04_HousingPlanner: `A kind housing planner handing house keys to a line of newcomers from different worlds, all painted miniatures of the same scale and finish: a knight, a rain-soaked soldier, a racer, and ${LOOKS.kip}.`,
@@ -481,7 +500,8 @@ function cardSubject(card, deck) {
     return `Subject: the action or item "${card.displayName}", shown as one dramatic moment in ${world}.${note}`;
   }
   const poses = card.keywords.map(k => KEYWORD_POSE[k]).filter(Boolean);
-  const who = card.isToken ? `a summoned minion, "${card.displayName}"` : `"${card.displayName}", ${scale(card.cost)} character`;
+  const name = PROMPT_NAME[card.cardId] ?? card.displayName;
+  const who = card.isToken ? `a summoned minion, "${name}"` : `"${name}", ${scale(card.cost)} character`;
   return `Subject: ${who} from ${world}${poses.length ? `, ${poses.join(', ')}` : ''}. One clear focal character.${note}`;
 }
 
