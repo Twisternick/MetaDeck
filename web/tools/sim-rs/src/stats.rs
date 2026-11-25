@@ -2,7 +2,7 @@
 // (snowball.js, win-paths.js, card-stats.js, card-guide.js, and the lab's own grid), written out in the same
 // JSON shapes so the lab can load a run and show it.
 
-use crate::ai::choose_action;
+use crate::ai::{choose_action, Scratch};
 use crate::data::*;
 use crate::engine::*;
 use crate::json::W;
@@ -68,13 +68,14 @@ pub fn play_game(a: &Deck, b: &Deck, seed: i32, first: u8, mulligan: bool, explo
     let mut leads = [None; 3];
     let mut scores: Vec<Option<f64>> = vec![];
     let mut guard = 0;
+    let mut scratch = Scratch::default();
     while !s.over && guard < 4000 {
         guard += 1;
         let action = if explore && s.mulligan.is_some() {
             let pid = s.decision_player() as usize;
             Act::Mulligan(s.p[pid].hand.iter().filter(|c| coin() && !def(c.id).leader).map(|c| c.uid).collect())
         } else {
-            match choose_action(&s) { Some(a) => a, None => break }
+            match choose_action(&s, &mut scratch) { Some(a) => a, None => break }
         };
         if !s.apply(&action) { panic!("AI chose an illegal action: {action:?}"); }
         watch_cards(&mut log, &s, &mut started);

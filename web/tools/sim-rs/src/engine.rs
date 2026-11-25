@@ -3,7 +3,18 @@
 // statistics need (draws and plays) are recorded only for the real game, never for the AI's lookahead clones.
 // When game.js changes, change this file the same way, keeping the order of every random call.
 
+use crate::arr::ArrVec;
 use crate::data::*;
+
+// Inline lists (arr.rs) for the hand, the board and the small temporary lists, so copying a state for the AI's
+// lookahead allocates only for the two piles per player (deck and graveyard), which can grow well past 40 cards.
+pub const MAX_BOARD: usize = 5;
+pub const HAND_CAP: usize = 16;
+pub type Pile = Vec<HCard>;
+pub type Hand = ArrVec<HCard, HAND_CAP>;
+pub type Uids = ArrVec<u32, 10>;
+pub type Refs = ArrVec<Ref, 12>;
+type Ps = ArrVec<u8, 2>;
 
 // ---------------------------------------------------------------- RNG (engine/rng.js, mulberry32)
 
@@ -20,27 +31,26 @@ pub fn rand_int(rng: &mut i32, n: usize) -> usize { (next_random(rng) * n as f64
 
 // ---------------------------------------------------------------- state
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct HCard { pub uid: u32, pub id: Cid, pub owner: u8, pub cost: Option<i32>, pub atk: Option<i32> }
 impl HCard { fn strip(&self) -> HCard { HCard { uid: self.uid, id: self.id, owner: self.owner, cost: None, atk: None } } }
 
+// JS keeps a list of buffs ({ atk, hp, temp }); only their sums are ever read (and only Attack buffs are temporary),
+// so they are kept here as running totals: same numbers, nothing to allocate.
 #[derive(Clone, Copy, Debug)]
-pub struct Mod { pub atk: i32, pub hp: i32, pub temp: bool }
-
-#[derive(Clone, Debug)]
 pub struct Mon {
-    pub uid: u32, pub id: Cid, pub owner: u8, pub damage: i32, pub mods: Vec<Mod>, pub kw: KwList, pub tkw: KwList,
+    pub uid: u32, pub id: Cid, pub owner: u8, pub damage: i32, pub perm_atk: i32, pub perm_hp: i32, pub temp_atk: i32, pub kw: KwList, pub tkw: KwList,
     pub silenced: bool, pub xp: i32, pub summoned: i32, pub played: i32, pub attacks: i32, pub supp: i32, pub token: bool,
     pub ruled: Option<Kw>, pub base_atk: Option<i32>, pub base_hp: Option<i32>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Obj { pub id: u8, pub progress: i32, pub last_hit: Option<i32> }
 
 #[derive(Clone, Debug)]
 pub struct Player {
     pub hp: i32, pub max_bw: i32, pub bw: i32, pub nitro: i32, pub fatigue: i32,
-    pub deck: Vec<HCard>, pub hand: Vec<HCard>, pub grave: Vec<HCard>, pub board: Vec<Option<Mon>>,
+    pub deck: Pile, pub hand: Hand, pub grave: Pile, pub board: [Option<Mon>; MAX_BOARD],
     pub played_now: i32, pub attacks_now: i32, pub objection: bool, pub objective: Option<Obj>, pub style: usize,
 }
 
@@ -85,12 +95,12 @@ impl Src {
 pub fn has_kw(m: &Mon, k: Kw) -> bool { m.kw.contains(&k) || m.tkw.contains(&k) }
 pub fn base_attack(m: &Mon) -> i32 { m.base_atk.unwrap_or(def(m.id).atk) }
 fn base_health(m: &Mon) -> i32 { m.base_hp.unwrap_or(def(m.id).hp) }
-pub fn max_health(m: &Mon) -> i32 { base_health(m) + m.mods.iter().map(|x| x.hp).sum::<i32>() }
+pub fn max_health(m: &Mon) -> i32 { base_health(m) + m.perm_hp }
 pub fn health(m: &Mon) -> i32 { max_health(m) - m.damage }
 pub fn alive(m: &Mon) -> bool { health(m) > 0 }
 fn survives(m: &Mon) -> bool { alive(m) || has_kw(m, d().k.checkpoint) }
 fn damaged(m: &Mon) -> bool { m.damage > 0 }
-fn standing_attack(m: &Mon) -> i32 { (base_attack(m) + m.mods.iter().map(|x| if x.temp { 0 } else { x.atk }).sum::<i32>()).max(0) }
+fn standing_attack(m: &Mon) -> i32 { (base_attack(m) + m.perm_atk).max(0) }
 pub fn printed_cost(c: &HCard) -> i32 { c.cost.unwrap_or(def(c.id).cost) }
 pub fn hand_attack(c: &HCard) -> i32 { c.atk.unwrap_or(def(c.id).atk) }
 fn add_kw(m: &mut Mon, k: Kw) { if !m.kw.contains(&k) { m.kw.push(k); } }
@@ -100,8 +110,8 @@ impl State {
     pub fn new(decks: [&[Cid]; 2], styles: [usize; 2], seed: i32, first: u8, mulligan: bool) -> State {
         let dd = d();
         let player = |style| Player {
-            hp: dd.start_hp, max_bw: 0, bw: 0, nitro: 0, fatigue: 0, deck: vec![], hand: vec![], grave: vec![],
-            board: vec![None; dd.board_slots], played_now: 0, attacks_now: 0, objection: false, objective: None, style,
+            hp: dd.start_hp, max_bw: 0, bw: 0, nitro: 0, fatigue: 0, deck: Pile::new(), hand: Hand::new(), grave: Pile::new(),
+            board: [None; MAX_BOARD], played_now: 0, attacks_now: 0, objection: false, objective: None, style,
         };
         let mut s = State {
             rng: seed, turn: 1, active: first, uid_seq: 1, p: [player(styles[0]), player(styles[1])], rule: None,
@@ -109,7 +119,7 @@ impl State {
             events: vec![], record: true,
         };
         for pid in 0..2u8 {
-            let mut deck: Vec<HCard> = decks[pid as usize].iter().map(|&id| s.new_card(id, pid)).collect();
+            let mut deck: Pile = decks[pid as usize].iter().map(|&id| s.new_card(id, pid)).collect();
             for i in (1..deck.len()).rev() { let j = rand_int(&mut s.rng, i + 1); deck.swap(i, j); }
             // A deck's cheapest objective card always starts in its opening hand (the deck is drawn from the end).
             let mut first_ix: Option<usize> = None;
@@ -138,14 +148,34 @@ impl State {
         c
     }
 
+    // clone_sim into a state that already exists, reusing its piles' memory: the AI's lookahead does this for
+    // every move it weighs, so it never allocates (ai.rs Scratch).
+    pub fn clone_sim_into(&self, dst: &mut State) {
+        for (d, s) in dst.p.iter_mut().zip(self.p.iter()) {
+            d.hp = s.hp; d.max_bw = s.max_bw; d.bw = s.bw; d.nitro = s.nitro; d.fatigue = s.fatigue;
+            d.deck.clone_from(&s.deck);
+            d.grave.clone_from(&s.grave);
+            d.hand = s.hand.clone();
+            d.board = s.board;
+            d.played_now = s.played_now; d.attacks_now = s.attacks_now; d.objection = s.objection;
+            d.objective = s.objective; d.style = s.style;
+        }
+        dst.rng = self.rng ^ 0x5bd1e995u32 as i32;
+        dst.turn = self.turn; dst.active = self.active; dst.uid_seq = self.uid_seq; dst.rule = self.rule;
+        dst.mulligan = self.mulligan; dst.pending = self.pending; dst.over = self.over; dst.winner = self.winner;
+        dst.ending = self.ending;
+        dst.events.clear();
+        dst.record = false;
+    }
+
     pub fn decision_player(&self) -> u8 {
         if let Some(m) = self.mulligan { return if m[0] { 0 } else if m[1] { 1 } else { 255 }; }
         match self.pending { Some(p) => p.responder, None => self.active }
     }
 
     pub fn mons(&self, pid: u8) -> impl Iterator<Item = &Mon> { self.p[pid as usize].board.iter().flatten() }
-    fn mon_uids(&self, pid: u8) -> Vec<u32> { self.mons(pid).map(|m| m.uid).collect() }
-    fn all_uids(&self) -> Vec<u32> { let mut v = self.mon_uids(0); v.extend(self.mon_uids(1)); v }
+    fn mon_uids(&self, pid: u8) -> Uids { self.mons(pid).map(|m| m.uid).collect() }
+    fn all_uids(&self) -> Uids { let mut v = self.mon_uids(0); v.extend_from(&self.mon_uids(1)); v }
     pub fn find(&self, uid: u32) -> Option<&Mon> {
         for p in &self.p { for m in p.board.iter().flatten() { if m.uid == uid { return Some(m); } } }
         None
@@ -176,7 +206,7 @@ impl State {
         if matches!(self.rule, Some(Rule { id: RuleId::HandSize, .. })) && owner.hand.len() > self.p[opp(m.owner) as usize].hand.len() { out += 1; }
         out
     }
-    pub fn get_attack(&self, m: &Mon) -> i32 { (base_attack(m) + m.mods.iter().map(|x| x.atk).sum::<i32>() + self.attack_bonus(m)).max(0) }
+    pub fn get_attack(&self, m: &Mon) -> i32 { (base_attack(m) + m.perm_atk + m.temp_atk + self.attack_bonus(m)).max(0) }
     pub fn board_power(&self, pid: u8) -> i32 { self.mons(pid).map(|m| self.get_attack(m) + health(m)).sum() }
 
     pub fn effective_cost(&self, c: &HCard) -> i32 {
@@ -191,7 +221,7 @@ impl State {
     // ---------------------------------------------------------------- House Rules
 
     fn errata_week_keyword(&self, pid: u8) -> Option<Kw> {
-        let mut counts: Vec<(Kw, i32)> = vec![];
+        let mut counts: ArrVec<(Kw, i32), 48> = ArrVec::new();
         for m in self.mons(opp(pid)) {
             if !alive(m) { continue; }
             for &k in &m.kw {
@@ -209,7 +239,7 @@ impl State {
         let mut rule = Rule { id, owner: pid, until: self.turn + d().rule_turns, keyword: None };
         if id == RuleId::ErrataWeek { rule.keyword = self.errata_week_keyword(pid); }
         self.rule = Some(rule);
-        if id == RuleId::ErrataWeek { for uid in self.all_uids() { self.errata_kw(uid); } }
+        if id == RuleId::ErrataWeek { for uid in self.all_uids().iter().copied() { self.errata_kw(uid); } }
     }
 
     fn end_rule(&mut self) {
@@ -224,7 +254,7 @@ impl State {
     }
 
     fn balance_patch(&mut self) {
-        let all: Vec<&Mon> = self.mons(0).chain(self.mons(1)).filter(|m| alive(m)).collect();
+        let all: ArrVec<&Mon, 10> = self.mons(0).chain(self.mons(1)).filter(|m| alive(m)).collect();
         if all.len() < 2 { return; }
         let by = |a: &Mon, b: &Mon| { let x = standing_attack(a) - standing_attack(b); if x != 0 { x } else { health(a) - health(b) } };
         let mut strongest = all[0];
@@ -237,8 +267,8 @@ impl State {
         }
         let (su, wu) = (strongest.uid, weakest.uid);
         if su == wu { return; }
-        self.find_mut(su).unwrap().mods.push(Mod { atk: -1, hp: 0, temp: false });
-        self.find_mut(wu).unwrap().mods.push(Mod { atk: 1, hp: 0, temp: false });
+        self.find_mut(su).unwrap().perm_atk -= 1;
+        self.find_mut(wu).unwrap().perm_atk += 1;
     }
 
     fn errata_kw(&mut self, uid: u32) {
@@ -268,12 +298,12 @@ impl State {
 
     pub fn can_boost(&self, pid: u8, c: &HCard) -> bool { let cost = def(c.id).boost_cost; cost > 0 && self.p[pid as usize].nitro >= cost }
 
-    fn valid_targets(&self, pid: u8, cd: &CardDef) -> Option<Vec<Ref>> {
+    fn valid_targets(&self, pid: u8, cd: &CardDef) -> Option<Refs> {
         let tg = cd.chosen?;
         let must = cd.must_be_damaged;
         let enemy = opp(pid);
         let ok = |m: &Mon| alive(m) && (!must || damaged(m));
-        let mut refs = vec![];
+        let mut refs = Refs::new();
         if matches!(tg, Tg::EnemyMonster | Tg::AnyMonster | Tg::EnemyCharacter) {
             for m in self.mons(enemy) { if ok(m) && !has_kw(m, d().k.stealth) { refs.push(Ref::M(m.uid)); } }
         }
@@ -285,7 +315,7 @@ impl State {
     }
 
     // Can `pid` play this hand card now? Err if not; Ok(targets) if so. `probe`: ask as if a response window were open.
-    fn play_info(&self, pid: u8, c: &HCard, as_response: bool, probe: bool) -> Result<Option<Vec<Ref>>, ()> {
+    fn play_info(&self, pid: u8, c: &HCard, as_response: bool, probe: bool) -> Result<Option<Refs>, ()> {
         let cd = def(c.id);
         let p = &self.p[pid as usize];
         if self.over { return Err(()); }
@@ -312,11 +342,11 @@ impl State {
     fn is_guarding(m: &Mon) -> bool { alive(m) && has_kw(m, d().k.guard) && !has_kw(m, d().k.stealth) }
     fn has_guard(&self, pid: u8) -> bool { self.mons(pid).any(State::is_guarding) }
 
-    pub fn attack_targets(&self, m: &Mon) -> Vec<Ref> {
+    pub fn attack_targets(&self, m: &Mon) -> Refs {
         let k = &d().k;
         let enemy = opp(m.owner);
         let guarded = self.has_guard(enemy) && !has_kw(m, k.double_jump);
-        let mut refs = vec![];
+        let mut refs = Refs::new();
         for t in self.mons(enemy) {
             if !alive(t) || has_kw(t, k.stealth) { continue; }
             if guarded && !has_kw(t, k.guard) { continue; }
@@ -326,13 +356,24 @@ impl State {
         refs
     }
 
+    // Just the attacks legal_actions would list, in its order, without allocating (the AI's follow-up search).
+    pub fn legal_attacks(&self) -> ArrVec<(u32, Ref), 32> {
+        let mut out = ArrVec::new();
+        if self.over || self.mulligan.is_some() || self.pending.is_some() { return out; }
+        for m in self.mons(self.active) {
+            if !self.attack_ok(m) { continue; }
+            for &t in self.attack_targets(m).iter() { out.push((m.uid, t)); }
+        }
+        out
+    }
+
     pub fn legal_actions(&self) -> Vec<Act> {
         if self.over { return vec![]; }
         let pid = self.decision_player();
         if self.mulligan.is_some() { return vec![Act::Mulligan(vec![])]; }
         let mut out = vec![];
         let p = &self.p[pid as usize];
-        let expand = |out: &mut Vec<Act>, respond: bool, c: &HCard, targets: Option<Vec<Ref>>| {
+        let expand = |out: &mut Vec<Act>, respond: bool, c: &HCard, targets: Option<Refs>| {
             let boosts: &[bool] = if self.can_boost(pid, c) { &[false, true] } else { &[false] };
             for &boost in boosts {
                 match &targets {
@@ -352,7 +393,7 @@ impl State {
         for c in &p.hand { if let Ok(t) = self.play_info(pid, c, false, false) { expand(&mut out, false, c, t); } }
         for m in self.mons(pid) {
             if !self.attack_ok(m) { continue; }
-            for t in self.attack_targets(m) { out.push(Act::Attack { uid: m.uid, target: t }); }
+            for &t in self.attack_targets(m).iter() { out.push(Act::Attack { uid: m.uid, target: t }); }
         }
         out
     }
@@ -383,14 +424,14 @@ impl State {
         for u in uids {
             match self.p[pi].hand.iter().find(|c| c.uid == *u) { None => return false, Some(c) if def(c.id).leader => return false, _ => {} }
         }
-        let mut back = vec![];
+        let mut back = Hand::new();
         for i in 0..self.p[pi].hand.len() {
             if !uids.contains(&self.p[pi].hand[i].uid) || self.p[pi].deck.is_empty() { continue; }
             back.push(self.p[pi].hand[i].strip());
             let fresh = self.p[pi].deck.pop().unwrap().strip();
             self.p[pi].hand[i] = fresh;
         }
-        for c in back { let at = rand_int(&mut self.rng, self.p[pi].deck.len() + 1); self.p[pi].deck.insert(at, c); }
+        for &c in back.iter() { let at = rand_int(&mut self.rng, self.p[pi].deck.len() + 1); self.p[pi].deck.insert(at, c); }
         let mut m = m;
         m[pi] = false;
         self.mulligan = if m[0] || m[1] { Some(m) } else { None };
@@ -418,7 +459,7 @@ impl State {
             self.resolve_effects(&src, Trig::Play, target, boost);
             if self.src_mon(&src).is_some_and(|m| has_kw(m, k.populate)) { self.summon_token(pid, d().citizen); }
             if self.src_mon(&src).is_some_and(|m| has_kw(m, k.judge_call)) {
-                let pool: Vec<u32> = self.mons(opp(pid)).filter(|e| alive(e) && !e.silenced).map(|e| e.uid).collect();
+                let pool: Uids = self.mons(opp(pid)).filter(|e| alive(e) && !e.silenced).map(|e| e.uid).collect();
                 if let Some(v) = self.pick(&pool) { self.silence(v); }
             }
             if self.src_mon(&src).is_some_and(|m| has_kw(m, k.copy)) {
@@ -497,7 +538,7 @@ impl State {
             return;
         }
         let Ref::M(du) = target else { unreachable!() };
-        if has_kw(self.find(au).unwrap(), k.fear) { self.find_mut(du).unwrap().mods.push(Mod { atk: -1, hp: 0, temp: true }); }
+        if has_kw(self.find(au).unwrap(), k.fear) { self.find_mut(du).unwrap().temp_atk -= 1; }
         let a_atk = self.get_attack(self.find(au).unwrap());
         let d_atk = self.get_attack(self.find(du).unwrap());
         self.find_mut(au).unwrap().attacks += 1;
@@ -531,7 +572,7 @@ impl State {
         let att = self.find(au).unwrap();
         if !survives(att) { return; }
         let (devour, overtake, xp) = (has_kw(att, k.devour), has_kw(att, k.overtake), has_kw(att, k.xp));
-        if killed && devour { self.find_mut(au).unwrap().mods.push(Mod { atk: 1, hp: 1, temp: false }); }
+        if killed && devour { let m = self.find_mut(au).unwrap(); m.perm_atk += 1; m.perm_hp += 1; }
         if overtake { self.gain_nitro(owner, 1); }
         if xp { self.gain_xp(au, 1); }
     }
@@ -545,7 +586,7 @@ impl State {
         self.cleanup();
         if self.over { return true; }
         for p in self.p.iter_mut() {
-            for m in p.board.iter_mut().flatten() { m.mods.retain(|x| !x.temp); m.tkw.clear(); m.attacks = 0; }
+            for m in p.board.iter_mut().flatten() { m.temp_atk = 0; m.tkw.clear(); m.attacks = 0; }
         }
         self.active = opp(ap);
         self.turn += 1;
@@ -581,7 +622,7 @@ impl State {
         let slot = self.p[pi].board.iter().position(|x| x.is_none()).unwrap();
         let cd = def(c.id);
         let mut m = Mon {
-            uid: c.uid, id: c.id, owner: pid, damage: 0, mods: vec![], kw: KwList::from(&cd.keywords), tkw: KwList::new(), silenced: false, xp: 0,
+            uid: c.uid, id: c.id, owner: pid, damage: 0, perm_atk: 0, perm_hp: 0, temp_atk: 0, kw: KwList::from(&cd.keywords), tkw: KwList::new(), silenced: false, xp: 0,
             summoned: self.turn, played: if played { self.turn } else { -1 }, attacks: 0, supp: 0, token: cd.token, ruled: None,
             base_atk: c.atk, base_hp: None,
         };
@@ -631,10 +672,10 @@ impl State {
 
     fn on_draw(&mut self, pid: u8) {
         let k = &d().k;
-        for uid in self.mon_uids(pid) {
+        for uid in self.mon_uids(pid).iter().copied() {
             let Some(m) = self.find_mut(uid) else { continue };
             if !alive(m) { continue; }
-            if has_kw(m, k.topdeck) { m.mods.push(Mod { atk: 1, hp: 1, temp: false }); }
+            if has_kw(m, k.topdeck) { m.perm_atk += 1; m.perm_hp += 1; }
             let src = Src::Board(m.clone());
             self.resolve_effects(&src, Trig::Draw, None, false);
         }
@@ -665,7 +706,7 @@ impl State {
         let k = &d().k;
         let turn = self.turn;
         let Some(drone) = self.mons(pid).find(|m| alive(m) && has_kw(m, k.drone) && m.summoned < turn).map(|m| (m.owner, has_kw(m, k.suppression))) else { return };
-        let pool: Vec<u32> = self.mons(opp(pid)).filter(|m| alive(m)).map(|m| m.uid).collect();
+        let pool: Uids = self.mons(opp(pid)).filter(|m| alive(m)).map(|m| m.uid).collect();
         let Some(t) = self.pick(&pool) else { return };
         self.damage_monster(Some(drone), t, 1);
     }
@@ -675,10 +716,10 @@ impl State {
     fn cleanup(&mut self) {
         let k = &d().k;
         for _ in 0..30 {
-            let dead: Vec<u32> = self.mons(0).chain(self.mons(1)).filter(|m| !alive(m)).map(|m| m.uid).collect();
+            let dead: Uids = self.mons(0).chain(self.mons(1)).filter(|m| !alive(m)).map(|m| m.uid).collect();
             if dead.is_empty() { break; }
-            let mut died: Vec<Mon> = vec![];
-            for uid in dead {
+            let mut died: ArrVec<Mon, 10> = ArrVec::new();
+            for uid in dead.iter().copied() {
                 let m = self.find_mut(uid).unwrap();
                 if has_kw(m, k.checkpoint) {
                     remove_kw(m, k.checkpoint);
@@ -694,12 +735,12 @@ impl State {
                 let src = Src::Detached(m.clone());
                 self.resolve_effects(&src, Trig::Death, None, false);
                 if has_kw(m, k.haunt) {
-                    let pool: Vec<u32> = self.mons(opp(m.owner)).filter(|x| alive(x)).map(|x| x.uid).collect();
+                    let pool: Uids = self.mons(opp(m.owner)).filter(|x| alive(x)).map(|x| x.uid).collect();
                     if let Some(v) = self.pick(&pool) { self.damage_monster(Some((m.owner, has_kw(m, k.suppression))), v, 2); }
                 }
             }
             for m in &died {
-                for ally in self.mon_uids(m.owner) {
+                for ally in self.mon_uids(m.owner).iter().copied() {
                     let Some(a) = self.find(ally) else { continue };
                     if !alive(a) { continue; }
                     let src = Src::Board(a.clone());
@@ -712,7 +753,7 @@ impl State {
 
     fn check_winner(&mut self) {
         if self.over { return; }
-        let dead: Vec<u8> = (0..2u8).filter(|&p| self.p[p as usize].hp <= 0).collect();
+        let dead: Ps = (0..2u8).filter(|&p| self.p[p as usize].hp <= 0).collect();
         if dead.is_empty() { return self.check_objectives(); }
         self.over = true;
         self.pending = None;
@@ -781,7 +822,7 @@ impl State {
     // ---------------------------------------------------------------- effects
 
     fn run_triggers(&mut self, pid: u8, trig: Trig) {
-        for uid in self.mon_uids(pid) {
+        for uid in self.mon_uids(pid).iter().copied() {
             if self.over { return; }
             let Some(m) = self.find(uid) else { continue };
             if !alive(m) { continue; }
@@ -809,32 +850,32 @@ impl State {
         }
     }
 
-    fn effect_targets(&mut self, src: &Src, e: &Effect, chosen: Option<Ref>) -> (Vec<u32>, Vec<u8>) {
+    fn effect_targets(&mut self, src: &Src, e: &Effect, chosen: Option<Ref>) -> (Uids, Ps) {
         let pid = src.owner();
-        let friendly = |s: &State| s.mons(pid).filter(|m| alive(m)).map(|m| m.uid).collect::<Vec<u32>>();
-        let enemies = |s: &State| s.mons(opp(pid)).filter(|m| alive(m)).map(|m| m.uid).collect::<Vec<u32>>();
-        let both = |s: &State| { let mut v = friendly(s); v.extend(enemies(s)); v };
-        let none = (vec![], vec![]);
+        let friendly = |s: &State| s.mons(pid).filter(|m| alive(m)).map(|m| m.uid).collect::<Uids>();
+        let enemies = |s: &State| s.mons(opp(pid)).filter(|m| alive(m)).map(|m| m.uid).collect::<Uids>();
+        let both = |s: &State| { let mut v = friendly(s); v.extend_from(&enemies(s)); v };
+        let none = (Uids::new(), Ps::new());
         match e.tg {
             Tg::None => none,
-            Tg::SelfT => match src { Src::Board(m) if self.find(m.uid).is_some() => (vec![m.uid], vec![]), _ => none },
-            Tg::FriendlyPlayer => (vec![], vec![pid]),
-            Tg::EnemyPlayer => (vec![], vec![opp(pid)]),
-            Tg::RandomEnemyMonster => { let l = enemies(self); (self.pick(&l).into_iter().collect(), vec![]) }
-            Tg::RandomOtherFriendlyMonster => { let l: Vec<u32> = friendly(self).into_iter().filter(|&u| u != src.uid()).collect(); (self.pick(&l).into_iter().collect(), vec![]) }
-            Tg::AllFriendlyMonsters => (friendly(self), vec![]),
-            Tg::AllOtherFriendlyMonsters => (friendly(self).into_iter().filter(|&u| u != src.uid()).collect(), vec![]),
-            Tg::AllEnemyMonsters => (enemies(self), vec![]),
-            Tg::AllMonsters => (both(self), vec![]),
-            Tg::AllDamagedMonsters => (both(self).into_iter().filter(|&u| damaged(self.find(u).unwrap())).collect(), vec![]),
-            Tg::SmallEnemyAttackers => (enemies(self).into_iter().filter(|&u| self.get_attack(self.find(u).unwrap()) <= 2).collect(), vec![]),
-            Tg::LowCostNonDistricts => (both(self).into_iter().filter(|&u| { let m = self.find(u).unwrap(); def(m.id).cost <= 2 && !has_kw(m, d().k.district) }).collect(), vec![]),
-            Tg::HighAttackMonsters => (both(self).into_iter().filter(|&u| self.get_attack(self.find(u).unwrap()) >= 4).collect(), vec![]),
+            Tg::SelfT => match src { Src::Board(m) if self.find(m.uid).is_some() => ([m.uid].into_iter().collect(), Ps::new()), _ => none },
+            Tg::FriendlyPlayer => (Uids::new(), [pid].into_iter().collect()),
+            Tg::EnemyPlayer => (Uids::new(), [opp(pid)].into_iter().collect()),
+            Tg::RandomEnemyMonster => { let l = enemies(self); (self.pick(&l).into_iter().collect(), Ps::new()) }
+            Tg::RandomOtherFriendlyMonster => { let l: Uids = friendly(self).iter().copied().filter(|&u| u != src.uid()).collect(); (self.pick(&l).into_iter().collect(), Ps::new()) }
+            Tg::AllFriendlyMonsters => (friendly(self), Ps::new()),
+            Tg::AllOtherFriendlyMonsters => (friendly(self).iter().copied().filter(|&u| u != src.uid()).collect(), Ps::new()),
+            Tg::AllEnemyMonsters => (enemies(self), Ps::new()),
+            Tg::AllMonsters => (both(self), Ps::new()),
+            Tg::AllDamagedMonsters => (both(self).iter().copied().filter(|&u| damaged(self.find(u).unwrap())).collect(), Ps::new()),
+            Tg::SmallEnemyAttackers => (enemies(self).iter().copied().filter(|&u| self.get_attack(self.find(u).unwrap()) <= 2).collect(), Ps::new()),
+            Tg::LowCostNonDistricts => (both(self).iter().copied().filter(|&u| { let m = self.find(u).unwrap(); def(m.id).cost <= 2 && !has_kw(m, d().k.district) }).collect(), Ps::new()),
+            Tg::HighAttackMonsters => (both(self).iter().copied().filter(|&u| self.get_attack(self.find(u).unwrap()) >= 4).collect(), Ps::new()),
             _ => match chosen {
                 None => none,
-                Some(Ref::P(p)) => (vec![], vec![p]),
+                Some(Ref::P(p)) => (Uids::new(), [p].into_iter().collect()),
                 Some(Ref::M(u)) => match self.find(u) {
-                    Some(m) if alive(m) && !(e.cond == Cond::TargetMustBeDamaged && !damaged(m)) => (vec![u], vec![]),
+                    Some(m) if alive(m) && !(e.cond == Cond::TargetMustBeDamaged && !damaged(m)) => ([u].into_iter().collect(), Ps::new()),
                     _ => none,
                 },
             },
@@ -856,11 +897,12 @@ impl State {
             }
             Fx::Buff | Fx::Equip => for &u in mons {
                 let Some(m) = self.find_mut(u) else { continue };
-                m.mods.push(Mod { atk: e.attack.unwrap_or(n), hp: e.health.unwrap_or(n), temp: false });
+                m.perm_atk += e.attack.unwrap_or(n);
+                m.perm_hp += e.health.unwrap_or(n);
                 if let Some(kw) = e.keyword { add_kw(m, kw); self.errata_kw(u); }
             },
-            Fx::BuffAttackThisTurn => for &u in mons { if let Some(m) = self.find_mut(u) { m.mods.push(Mod { atk: n, hp: 0, temp: true }); } },
-            Fx::DebuffAttack => for &u in mons { if let Some(m) = self.find_mut(u) { m.mods.push(Mod { atk: -n, hp: 0, temp: true }); } },
+            Fx::BuffAttackThisTurn => for &u in mons { if let Some(m) = self.find_mut(u) { m.temp_atk += n; } },
+            Fx::DebuffAttack => for &u in mons { if let Some(m) = self.find_mut(u) { m.temp_atk -= n; } },
             Fx::Heal => {
                 for &t in players { let p = &mut self.p[t as usize]; p.hp = dd.start_hp.min(p.hp + n); }
                 for &u in mons { if let Some(m) = self.find_mut(u) { m.damage = if n != 0 { (m.damage - n).max(0) } else { 0 }; } }
@@ -921,14 +963,15 @@ impl State {
             Fx::Generate => self.p[pi].bw += n,
             Fx::GainMaxBandwidth => self.p[pi].max_bw = dd.max_bw.min(self.p[pi].max_bw + n),
             Fx::ShuffleGraveyardIntoDeck => {
-                let g = std::mem::take(&mut self.p[pi].grave);
-                self.p[pi].deck.extend(g);
+                let g = self.p[pi].grave.clone();
+                self.p[pi].grave.clear();
+                self.p[pi].deck.extend_from_slice(&g);
                 let len = self.p[pi].deck.len();
                 for i in (1..len).rev() { let j = rand_int(&mut self.rng, i + 1); self.p[pi].deck.swap(i, j); }
             }
             Fx::CopyBestHandCard => for _ in 0..n.max(1) {
                 let top = self.p[pi].hand.iter().map(|c| def(c.id).cost).max();
-                let pool: Vec<Cid> = match top { Some(t) => self.p[pi].hand.iter().filter(|c| def(c.id).cost == t).map(|c| c.id).collect(), None => vec![] };
+                let pool: ArrVec<Cid, HAND_CAP> = match top { Some(t) => self.p[pi].hand.iter().filter(|c| def(c.id).cost == t).map(|c| c.id).collect(), None => ArrVec::new() };
                 if pool.is_empty() { continue; }
                 let id = pool[rand_int(&mut self.rng, pool.len())];
                 let c = self.new_card(id, pid);
@@ -939,7 +982,9 @@ impl State {
                 let (atk, hp) = (standing_attack(m), health(m));
                 m.base_atk = Some(hp);
                 m.base_hp = Some(atk);
-                m.mods.clear();
+                m.perm_atk = 0;
+        m.perm_hp = 0;
+        m.temp_atk = 0;
                 m.damage = 0;
             },
             Fx::AltArt => for c in self.p[pi].hand.iter_mut() {
@@ -973,7 +1018,9 @@ impl State {
         let Some(m) = self.find_mut(uid) else { return };
         m.kw.clear();
         m.tkw.clear();
-        m.mods.clear();
+        m.perm_atk = 0;
+        m.perm_hp = 0;
+        m.temp_atk = 0;
         m.xp = 0;
         m.ruled = None;
         m.silenced = true;
@@ -998,7 +1045,7 @@ impl State {
         let before = m.xp.div_euclid(lx);
         m.xp += n;
         let after = m.xp.div_euclid(lx);
-        for _ in before..after { m.mods.push(Mod { atk: lb, hp: lb, temp: false }); }
+        for _ in before..after { m.perm_atk += lb; m.perm_hp += lb; }
     }
 }
 

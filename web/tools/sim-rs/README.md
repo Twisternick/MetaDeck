@@ -7,10 +7,13 @@ moves, winner, turn count and stats, checked game for game by `tools/sim-parity.
 | | Games per second |
 |---|---|
 | Balance lab in the browser (8 workers) | ~700 |
-| `metadeck-sim` on a Ryzen 5 9600X (12 threads) | ~6,500–7,000 |
-| `metadeck-sim` on a Ryzen 9 9950X3D (32 threads), estimated | ~17,000 |
+| `metadeck-sim` on a Ryzen 5 9600X, 1 thread | ~2,400 |
+| `metadeck-sim` on a Ryzen 5 9600X, 12 threads | ~13,000 |
 
-A full Check all at 10,000 games per matchup is about 50 million games: roughly 45–60 minutes on a 9950X3D.
+A full Check all at 10,000 games per matchup is about 50 million games: about an hour on a 9600X, and less on a CPU
+with more cores. It scales with cores because the game state the AI copies for every move it weighs lives in
+fixed-size lists and scratch states that are reused, so the threads never queue on Windows' shared heap lock
+(an earlier build allocated for every copy, and on a 32-thread 9950X3D ran at about 8% CPU).
 
 ## Running it
 

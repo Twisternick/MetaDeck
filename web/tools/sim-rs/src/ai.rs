@@ -2,6 +2,7 @@
 // simulator plays). Floating-point sums follow the JS order so the same game picks the same moves.
 
 use crate::data::*;
+use crate::arr::ArrVec;
 use crate::engine::*;
 
 const MANA_USE_BONUS: f64 = 0.35;
@@ -12,7 +13,7 @@ fn monster_value(s: &State, m: &Mon) -> f64 {
     let cd = def(m.id);
     let hp = health(m);
     if hp <= 0 { return 0.0; }
-    let temp_atk: i32 = m.mods.iter().filter(|x| x.temp).map(|x| x.atk).sum();
+    let temp_atk = m.temp_atk;
     let atk = if has_kw(m, dd.k.structure) { 0 } else { (s.get_attack(m) - temp_atk).max(0) };
     let mut v = atk as f64 * 1.1 + hp as f64 * 0.9 + 0.5;
     for &k in m.kw.iter().chain(m.tkw.iter()) { v += dd.kw_value[k as usize]; }
@@ -39,10 +40,10 @@ fn goal_value(s: &State, pid: u8) -> f64 {
 }
 
 fn affordable(s: &State, hand: &[HCard], mut bw: i32) -> i32 {
-    let mut costs: Vec<i32> = hand.iter().map(|c| s.effective_cost(c)).collect();
-    costs.sort();
+    let mut costs: ArrVec<i32, HAND_CAP> = hand.iter().map(|c| s.effective_cost(c)).collect();
+    costs.sort_unstable();
     let mut n = 0;
-    for c in costs { if c > bw { break; } bw -= c; n += 1; }
+    for &c in costs.iter() { if c > bw { break; } bw -= c; n += 1; }
     n
 }
 
@@ -57,7 +58,7 @@ fn goal_potential(s: &State, pid: u8) -> f64 {
         "MaxLevel" => s.mons(pid).map(|m| 1.0 + m.xp as f64 / dd.level_xp as f64).fold(0.0f64, f64::max),
         "WorldConquest" => n + 0.7 * (s.mons(pid).count() as f64 / od.hold as f64).min(1.0),
         "UltraCombo" => {
-            let fighters: Vec<&Mon> = s.mons(pid).filter(|m| !has_kw(m, dd.k.structure)).collect();
+            let fighters: ArrVec<&Mon, MAX_BOARD> = s.mons(pid).filter(|m| !has_kw(m, dd.k.structure)).collect();
             let goal = od.goal as f64;
             if s.active == pid {
                 let now = n + fighters.iter().filter(|m| s.attack_ok(m)).count() as f64 + affordable(s, &p.hand, p.bw) as f64;
@@ -68,7 +69,7 @@ fn goal_potential(s: &State, pid: u8) -> f64 {
         }
         "Solitaire" => {
             let room = p.board.iter().any(|x| x.is_none());
-            let mut costs: Vec<i32> = vec![];
+            let mut costs: ArrVec<i32, HAND_CAP> = ArrVec::new();
             for c in &p.hand {
                 if room || def(c.id).spell { let cost = s.effective_cost(c); if !costs.contains(&cost) { costs.push(cost); } }
             }
@@ -131,41 +132,51 @@ fn rules_value(s: &State, pid: u8) -> f64 {
     v + rewritten(me) - rewritten(them)
 }
 
-fn simulate(s: &State, a: &Act) -> Option<State> {
-    let mut next = s.clone_sim();
-    if next.apply(a) { Some(next) } else { None }
+// The AI's lookahead states, one per depth (a move, then a follow-up attack, then the opponent passing on it),
+// reused for every move it weighs so the lookahead never allocates. JS makes a fresh clone each time (simulate);
+// the states played out are the same.
+#[derive(Default)]
+pub struct Scratch { d0: Option<State>, d1: Option<State>, d2: Option<State> }
+
+// simulate(): the state after `a`, in `slot`; false if `a` isn't legal there.
+fn simulate(slot: &mut Option<State>, s: &State, a: &Act) -> bool {
+    match slot {
+        Some(dst) => s.clone_sim_into(dst),
+        None => *slot = Some(s.clone_sim()),
+    }
+    slot.as_mut().unwrap().apply(a)
 }
 
-fn best_follow_up_attack(s: &State, pid: u8) -> f64 {
+fn best_follow_up_attack(s: &State, pid: u8, d1: &mut Option<State>, d2: &mut Option<State>) -> f64 {
     let mut best = f64::NEG_INFINITY;
-    for a in s.legal_actions() {
-        if !matches!(a, Act::Attack { .. }) { continue; }
-        if let Some(next) = simulate(s, &a) { best = best.max(score_after(&next, pid)); }
+    for &(uid, target) in s.legal_attacks().iter() {
+        if simulate(d1, s, &Act::Attack { uid, target }) { best = best.max(score_after(d1.as_ref().unwrap(), pid, d2)); }
     }
     best
 }
 
-fn score_after(s: &State, pid: u8) -> f64 {
+fn score_after(s: &State, pid: u8, spare: &mut Option<State>) -> f64 {
     if let Some(p) = s.pending {
-        if p.responder != pid { if let Some(passed) = simulate(s, &Act::Pass) { return evaluate(&passed, pid); } }
+        if p.responder != pid && simulate(spare, s, &Act::Pass) { return evaluate(spare.as_ref().unwrap(), pid); }
     }
     evaluate(s, pid)
 }
 
-pub fn choose_action(s: &State) -> Option<Act> {
+pub fn choose_action(s: &State, sc: &mut Scratch) -> Option<Act> {
     let pid = s.decision_player();
     if s.mulligan.is_some() { return Some(Act::Mulligan(choose_mulligan(s, pid))); }
     let actions = s.legal_actions();
     if actions.is_empty() { return None; }
+    let Scratch { d0, d1, d2 } = sc;
     if s.pending.is_some() {
-        let baseline = simulate(s, &Act::Pass).map_or(f64::NEG_INFINITY, |p| evaluate(&p, pid));
+        let baseline = if simulate(d0, s, &Act::Pass) { evaluate(d0.as_ref().unwrap(), pid) } else { f64::NEG_INFINITY };
         let mut best = Act::Pass;
         let mut best_score = baseline + 1.5;
         for a in actions {
             if !matches!(a, Act::Respond { .. }) { continue; }
-            let Some(next) = simulate(s, &a) else { continue };
-            let sc = evaluate(&next, pid);
-            if sc > best_score { best = a; best_score = sc; }
+            if !simulate(d0, s, &a) { continue; }
+            let score = evaluate(d0.as_ref().unwrap(), pid);
+            if score > best_score { best = a; best_score = score; }
         }
         return Some(best);
     }
@@ -174,15 +185,16 @@ pub fn choose_action(s: &State) -> Option<Act> {
     let mut best_score = baseline + 0.05;
     for a in actions {
         if a == Act::End { continue; }
-        let Some(next) = simulate(s, &a) else { continue };
-        let mut sc = score_after(&next, pid);
+        if !simulate(d0, s, &a) { continue; }
+        let next = d0.as_ref().unwrap();
+        let mut score = score_after(next, pid, d1);
         if let Act::Play { uid, .. } = a {
             if let Some(card) = s.p[pid as usize].hand.iter().find(|c| c.uid == uid) {
-                sc += MANA_USE_BONUS * s.effective_cost(card) as f64;
-                if def(card.id).spell { sc = sc.max(best_follow_up_attack(&next, pid) - 0.5); }
+                score += MANA_USE_BONUS * s.effective_cost(card) as f64;
+                if def(card.id).spell { score = score.max(best_follow_up_attack(next, pid, d1, d2) - 0.5); }
             }
         }
-        if sc > best_score { best = a; best_score = sc; }
+        if score > best_score { best = a; best_score = score; }
     }
     Some(best)
 }

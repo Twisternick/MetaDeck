@@ -183,6 +183,8 @@ fn build(j: &Json) -> Data {
         name: name.clone(), ids: strs(s.at("ids")), rows: strs(s.at("rows")), matchups: pairs(s.at("matchups")),
     }).collect();
     let oh = c.at("OPENING_HAND").arr();
+    assert!(c.at("BOARD_SLOTS").int() as usize == crate::engine::MAX_BOARD, "BOARD_SLOTS changed: update MAX_BOARD in engine.rs");
+    assert!(c.at("MAX_HAND").int().max(c.at("RULE_HAND").int()) as usize <= crate::engine::HAND_CAP, "hand limit above HAND_CAP in engine.rs");
 
     Data {
         generated: j.at("generated").str().to_string(),

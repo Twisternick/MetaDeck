@@ -6,6 +6,7 @@
 //   metadeck-sim replay games.json          (parity: plays listed games and prints each outcome as JSON)
 
 mod ai;
+mod arr;
 mod data;
 mod engine;
 mod json;
