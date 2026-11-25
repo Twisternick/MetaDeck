@@ -156,7 +156,7 @@ ${scripts.map(s => `<script type="module" src="${s}"></script>`).join('\n')}
   function decksPage() {
     return layout({
       path: '/decks',
-      title: 'All 10 Genre Decks — MetaDeck Card Battler',
+      title: `All ${DECKS.length} Genre Decks — MetaDeck Card Battler`,
       description: `Every MetaDeck deck is a video game genre: ${DECKS.map(d => d.name).join(', ')}. See how each one plays, its keywords and its cards.`,
       body: `<h1>The genre decks</h1>
 <p class="lede">Every deck in MetaDeck is a video game genre with its own keywords and its own way to win. Each has a pool of at least 40 cards and three complete decks with a guide on how to play them.</p>
@@ -354,7 +354,7 @@ ${data.styles.length ? `<div><h2>By play style</h2>
     title: 'MetaDeck Tier List',
     description: 'The MetaDeck tier list and matchup chart.',
     body: `<h1>Tier list</h1>
-<p class="lede">The tier list is being worked out. In the meantime, see <a href="/decks">all ten decks</a>.</p>`,
+<p class="lede">The tier list is being worked out. In the meantime, see <a href="/decks">every deck</a>.</p>`,
   });
 
   function howToPage() {

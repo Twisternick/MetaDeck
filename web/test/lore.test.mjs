@@ -24,6 +24,19 @@ test('every chapter of the story has a title, a contents line and 5 to 8 paragra
   }
 });
 
+// New genres join the Meta over time, so the story never says how many realms there are. Small counts for
+// distances ("three realms away") are fine; a count of four or more reads as the size of the whole Meta.
+test('the story never fixes how many realms or worlds there are', () => {
+  const texts = [
+    WORLD.intro,
+    ...WORLD.chapters.flatMap(c => [c.title, c.teaser, ...c.text]),
+    ...Object.values(HEROES).flatMap(h => [...h.bio, ...h.ties.map(t => t.text)]),
+    ...Object.values(FLAVOR),
+  ];
+  const count = /\b([4-9]|\d{2,}|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen)\s+(\w+\s+)?(realms|worlds|genres)\b/i;
+  for (const t of texts) assert.doesNotMatch(t, count, `fixed count in: ${t.slice(0, 80)}`);
+});
+
 test('flavorOf splits a quote from its speaker', () => {
   assert.deepEqual(flavorOf('RPG_M24_PartyLeader'), { text: 'Everyone in. No one left behind.', by: 'Sir Aldren Vale' });
   assert.equal(flavorOf('RPG_M19_NoviceCleric').by, null);
