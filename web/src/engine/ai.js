@@ -9,9 +9,9 @@
 
 import {
   legalActions, applyAction, cloneState, decisionPlayer, monsters, getAttack, getHealth,
-  hasKeyword, defOf, effectiveCost, handAttack, objectiveProgress,
+  hasKeyword, defOf, effectiveCost, handAttack, objectiveProgress, attackInfo,
 } from './game.js';
-import { PAUPER_MAX_COST, OBJECTIVES } from './constants.js';
+import { PAUPER_MAX_COST, OBJECTIVES, LEVEL_UP_XP } from './constants.js';
 
 // Bandwidth left unspent at end of turn is wasted, so spending it is worth a little on its own.
 // This is what makes the AI cycle card-neutral spells (Draw 1, Copy Card) instead of passing.
@@ -63,16 +63,67 @@ export const STYLE_WEIGHTS = {
   Control: { myLife: 1.3, theirLife: 0.6, myBoard: 0.9, theirBoard: 1.5, myHand: 1.7, theirHand: 1.2, bw: 1.2, lethal: 45, myGoal: 1, theirGoal: 1.3 },
   Combo: { myLife: 1.1, theirLife: 0.9, myBoard: 1, theirBoard: 1.1, myHand: 2, theirHand: 0.8, bw: 1.3, lethal: 35, myGoal: 1, theirGoal: 1 },
   Ramp: { myLife: 1.2, theirLife: 0.8, myBoard: 1, theirBoard: 1.3, myHand: 1.5, theirHand: 1, bw: 2.2, lethal: 40, myGoal: 1, theirGoal: 1 },
-  Solitaire: { myLife: 1.2, theirLife: 0.5, myBoard: 1, theirBoard: 1.1, myHand: 1.6, theirHand: 0.8, bw: 1.2, lethal: 40, myGoal: 2.5, theirGoal: 1 },
+  Solitaire: { myLife: 1.2, theirLife: 0.5, myBoard: 1, theirBoard: 1.1, myHand: 1.6, theirHand: 0.8, bw: 1.2, lethal: 40, myGoal: 4, theirGoal: 1 },
 };
 
-// An objective in play, worth more the nearer it is to done (a done one has already won the game).
+// An objective in play, worth more the nearer it is to done (a done one has already won the game). It's
+// scored by where it's heading (goalPotential), not only by the count, so the AI plays each one the way a
+// player focused on it would.
 const GOAL_VALUE = 24;
 function goalValue(state, pid) {
   const o = state.players[pid].objective;
   if (!o) return 0;
-  const frac = Math.min(1, objectiveProgress(state, pid) / OBJECTIVES[o.id].goal);
-  return 2 + GOAL_VALUE * frac ** 1.5;
+  const frac = Math.min(1, goalPotential(state, pid) / OBJECTIVES[o.id].goal);
+  return 3 + GOAL_VALUE * frac ** 1.2;
+}
+
+// Cards in hand that fit in `bw` Bandwidth, cheapest first.
+function affordable(state, hand, bw) {
+  let n = 0;
+  for (const c of hand.map(c => effectiveCost(state, c)).sort((a, b) => a - b)) { if (c > bw) break; bw -= c; n++; }
+  return n;
+}
+
+// An objective's progress plus what's already lined up for it, in the objective's own units:
+//   Search and Destroy  a living Bomb is half a tick ahead (it ticks next turn if it survives)
+//   Max Level           the leading monster's XP toward its next level counts, not only whole levels
+//   Ultra Combo         the hits reachable this turn (if they finish it) or next turn: attackers plus the
+//                       cards Bandwidth will pay for, so the AI saves its hand for one big turn
+//   World Conquest      a board that would count at the next turn start is most of a turn held already
+//   Solitaire           the next numbers already in hand, in order, count half each, and any later number
+//                       a little, so it holds them; a monster among them counts only while the board has
+//                       room for it, so it keeps a slot open
+function goalPotential(state, pid) {
+  const p = state.players[pid];
+  const o = p.objective;
+  const def = OBJECTIVES[o.id];
+  const n = objectiveProgress(state, pid);
+  switch (o.id) {
+    case 'SearchAndDestroy':
+      return n + (monsters(state, pid).some(m => m.id === def.needs) ? 0.5 : 0);
+    case 'MaxLevel':
+      return Math.max(0, ...monsters(state, pid).map(m => 1 + m.xp / LEVEL_UP_XP));
+    case 'WorldConquest':
+      return n + 0.7 * Math.min(1, monsters(state, pid).length / def.hold);
+    case 'UltraCombo': {
+      const fighters = monsters(state, pid).filter(m => !hasKeyword(m, 'Structure'));
+      if (state.active === pid) {
+        const now = n + fighters.filter(m => attackInfo(state, m).ok).length + affordable(state, p.hand, p.bw);
+        if (now >= def.goal) return def.goal - 0.1;
+      }
+      const next = fighters.length + affordable(state, p.hand, Math.min(10, p.maxBw + 1)) + 1; // +1: the card drawn
+      return Math.min(def.goal - 1, next * 0.9);
+    }
+    case 'Solitaire': {
+      const room = p.board.includes(null);
+      const costs = new Set(p.hand.filter(c => room || defOf(c).type !== 'Monster').map(c => effectiveCost(state, c)));
+      let chain = 0;
+      while (costs.has(n + 1 + chain)) chain++;
+      const later = [...costs].filter(c => c > n + 1 + chain && c <= def.goal).length;
+      return n + chain * 0.5 + later * 0.15;
+    }
+    default: return n;
+  }
 }
 
 export function evaluate(state, pid) {

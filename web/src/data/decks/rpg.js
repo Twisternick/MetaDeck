@@ -50,9 +50,9 @@ export default {
 
     // Solitaire: Max Level. Pour XP into one hero until it hits Level 4.
     S('RPG_W01_EpicQuest', 'Epic Quest', 1, [fx('StartObjective', 0, 'None', { objective: 'MaxLevel' }), fx('GainXP', 1, 'FriendlyMonster')], EPIC),
-    M('RPG_W02_ChosenOne', 'Chosen One', 2, 2, 4, ['XP'], [fx('StartObjective', 0, 'None', { objective: 'MaxLevel' }), fx('GainXP', 1, 'Self')], RARE),
-    S('RPG_W03_Grindstone', 'Grindstone', 2, [fx('GainXP', 3, 'FriendlyMonster')], RARE),
-    M('RPG_W04_OldMentor', 'Old Mentor', 3, 1, 4, ['Guard'], [fx('GainXP', 1, 'RandomOtherFriendlyMonster', { trigger: 'turnEnd' })], RARE),
-    S('RPG_W05_DoubleXPWeekend', 'Double XP Weekend', 3, [fx('GainXP', 2, 'AllFriendlyMonsters')], RARE),
+    M('RPG_W02_ChosenOne', 'Chosen One', 2, 2, 5, ['XP'], [fx('StartObjective', 0, 'None', { objective: 'MaxLevel' }), fx('GainXP', 1, 'Self')], RARE),
+    S('RPG_W03_Grindstone', 'Grindstone', 3, [fx('GainXP', 3, 'FriendlyMonster')], RARE),
+    M('RPG_W04_OldMentor', 'Old Mentor', 3, 1, 6, ['Guard'], [fx('GainXP', 1, 'AllOtherFriendlyMonsters', { trigger: 'turnEnd' })], RARE),
+    S('RPG_W05_DoubleXPWeekend', 'Double XP Weekend', 4, [fx('GainXP', 2, 'AllFriendlyMonsters')], RARE),
   ],
 };

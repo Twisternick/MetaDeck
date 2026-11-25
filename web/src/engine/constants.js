@@ -82,47 +82,49 @@ export const RULES = {
 // plays for it). A card starts one for its player (effect StartObjective); the hero panel tracks it, and
 // reaching `goal` wins the match. game.js counts the progress: `on` is what adds to it (kill: one of your
 // monsters destroys an enemy by attacking; face: one of your monsters hits the enemy player; nitro: per
-// Nitro gained; citizen / district: per Citizen or District you summon; turnStart: each of your turns),
-// and `measure` is progress read off the board instead (level: your highest-level monster; hits: cards
-// played plus attacks made this turn; board: your monsters at the start of your turn; foundation: cards
-// played in cost order). Cards add to it directly with Advance. `unit` is [one, many] of what's counted;
-// `needs` is a monster the objective starts over without.
+// Nitro gained; citizen / district: per Citizen or District you summon; turnStart: each of your turns;
+// faceTurn: once in each of your turns in which one of your monsters hits the enemy player), and `measure`
+// is progress read off the board instead (level: your highest-level monster; hits: cards played plus attacks
+// made this turn; held: each start of your turn with `hold` or more monsters; foundation: cards played in
+// cost order). Cards add to it directly with Advance. `unit` is [one, many] of what's counted; `needs` is a
+// monster the objective starts over without. Goals are set so that, unopposed, a focused deck finishes
+// around turn 12 to 18 (an aggro deck kills an unopposed enemy around turn 11 to 13): see BALANCE.md.
 export const OBJECTIVES = {
   SearchAndDestroy: {
-    name: 'Search and Destroy', deck: 'FPS', goal: 2, unit: ['tick', 'ticks'], needs: 'token_bomb',
-    text: 'Your Bomb ticks at the start of each of your turns. On its 2nd tick it goes off and you win. If you have no Bomb on the board the count starts over, and a Silenced Bomb stops ticking.',
+    name: 'Search and Destroy', deck: 'FPS', goal: 3, unit: ['tick', 'ticks'], needs: 'token_bomb', on: { turnStart: 1 },
+    text: 'At the start of each of your turns your Bomb ticks, once however many Bombs you have. On the 3rd tick it goes off and you win. If you have no Bomb on the board the count starts over, and a Silenced Bomb stops ticking.',
   },
   SurviveTheNight: {
-    name: 'Survive the Night', deck: 'Horror', goal: 6, unit: ['hour', 'hours'], on: { turnStart: 1 },
-    text: 'The clock strikes another hour at the start of each of your turns. Live to see 6 hours and dawn breaks: you win.',
+    name: 'Survive the Night', deck: 'Horror', goal: 12, unit: ['hour', 'hours'], on: { turnStart: 1 },
+    text: 'Dusk to dawn: the clock strikes another hour at the start of each of your turns. Live to see 12 hours and the sun comes up: you win.',
   },
   CoinRush: {
-    name: 'Coin Rush', deck: 'Platformer', goal: 10, unit: ['Coin', 'Coins'], on: { kill: 1, face: 1 },
-    text: 'Collect 10 Coins to win. Your monsters collect one each time they destroy an enemy monster by attacking it or hit the enemy player.',
+    name: 'Coin Rush', deck: 'Platformer', goal: 11, unit: ['Coin', 'Coins'], on: { kill: 1, face: 1 },
+    text: 'Collect 11 Coins to win. Your monsters collect one each time they destroy an enemy monster by attacking it or hit the enemy player.',
   },
   MaxLevel: {
     name: 'Max Level', deck: 'RPG', goal: 4, unit: ['level', 'levels'], measure: 'level',
     text: `Get one of your monsters to Level 4 (${3 * LEVEL_UP_XP} XP) and you win. If it dies, its levels go with it.`,
   },
   FinalLap: {
-    name: 'Final Lap', deck: 'Racing', goal: 12, unit: ['Nitro', 'Nitro'], on: { nitro: 1 },
-    text: "Gain 12 Nitro from now on (3 laps of 4) and you cross the finish line: you win. Spending Nitro doesn't lose distance.",
+    name: 'Final Lap', deck: 'Racing', goal: 18, unit: ['Nitro', 'Nitro'], on: { nitro: 1 },
+    text: "Gain 18 Nitro from now on (3 laps of 6) and you cross the finish line: you win. Spending Nitro doesn't lose distance.",
   },
   UltraCombo: {
-    name: 'Ultra Combo', deck: 'Fighting', goal: 8, unit: ['hit', 'hits'], measure: 'hits',
-    text: 'Land an 8-hit combo to win: every card you play and every attack you make in one of your turns is a hit. The count starts over each turn.',
+    name: 'Ultra Combo', deck: 'Fighting', goal: 9, unit: ['hit', 'hits'], measure: 'hits',
+    text: 'Land a 9-hit combo to win: every card you play and every attack you make in one of your turns is a hit. The count starts over each turn.',
   },
   Championship: {
-    name: 'Championship', deck: 'Sports', goal: 6, unit: ['goal', 'goals'], on: { face: 1 },
-    text: 'Score 6 goals to win the title. Each time one of your monsters hits the enemy player, it scores.',
+    name: 'Championship', deck: 'Sports', goal: 7, unit: ['goal', 'goals'], on: { faceTurn: 1 },
+    text: 'Score 7 goals to win the title. Each of your turns in which one of your monsters hits the enemy player scores a goal (one a turn).',
   },
   WorldConquest: {
-    name: 'World Conquest', deck: 'Strategy', goal: 4, unit: ['territory', 'territories'], measure: 'board',
-    text: 'Start your turn with 4 or more monsters on your board and the world is yours: you win.',
+    name: 'World Conquest', deck: 'Strategy', goal: 2, hold: 4, unit: ['turn held', 'turns held'], measure: 'held',
+    text: 'Hold the line: start 2 of your turns (not necessarily in a row) with 4 or more monsters on your board and the world is yours.',
   },
   Metropolis: {
-    name: 'Metropolis', deck: 'CityBuilder', goal: 15, unit: ['Population', 'Population'], on: { citizen: 1, district: 2 },
-    text: 'Reach 15 Population to win. Each Citizen you summon adds 1 and each District adds 2.',
+    name: 'Metropolis', deck: 'CityBuilder', goal: 22, unit: ['Population', 'Population'], on: { citizen: 1, district: 2 },
+    text: 'Reach 22 Population to win. Each Citizen you summon adds 1 and each District adds 2. A Citizen or District token with no room on the board still counts: it moves into the city.',
   },
   Solitaire: {
     name: 'Solitaire', deck: 'CardGame', goal: 6, unit: ['card', 'cards'], measure: 'foundation',

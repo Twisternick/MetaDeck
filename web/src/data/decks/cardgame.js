@@ -58,7 +58,7 @@ export default {
     S('CCG_W01_DealTheTableau', 'Deal the Tableau', 1, [fx('StartObjective', 0, 'None', { objective: 'Solitaire' }), fx('Draw', 1)], EPIC),
     M('CCG_W02_CardSorter', 'Card Sorter', 2, 1, 2, [], [fx('Draw', 1)], RARE),
     M('CCG_W03_StackBuilder', 'Stack Builder', 3, 2, 4, ['Guard'], [], RARE),
-    S('CCG_W04_Patience', 'Patience', 4, [fx('Draw', 2), fx('Heal', 3, 'FriendlyPlayer')], RARE),
-    M('CCG_W05_KingOfTheStack', 'King of the Stack', 6, 4, 5, ['Guard'], [fx('Draw', 1)], RARE),
+    S('CCG_W04_Patience', 'Patience', 5, [fx('Draw', 2), fx('Heal', 3, 'FriendlyPlayer')], RARE),
+    M('CCG_W05_KingOfTheStack', 'King of the Stack', 6, 3, 5, ['Guard'], [fx('Draw', 1)], RARE),
   ],
 };

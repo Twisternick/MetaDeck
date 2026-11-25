@@ -63,13 +63,13 @@ export const GUIDES = {
         ],
       },
       'Bomb Squad': {
-        plan: 'Win without touching the enemy’s HP. [W01] starts Search and Destroy and summons a 0/5 Bomb with Guard. It ticks at the start of each of your turns and goes off on the second tick. Your job is to keep a Bomb on the board that long: with no Bomb, the count starts over.',
+        plan: 'Win without touching the enemy’s HP. [W01] starts Search and Destroy and summons a 0/5 Bomb with Guard. It ticks at the start of each of your turns and goes off on the third tick. Your job is to keep a Bomb on the board that long: with no Bomb, the count starts over.',
         early: '[M24] and [M07] hold the first turns, and [M08] and [S13] draw toward your Bombs. Don’t plant into an empty hand: have a Guard or [W03] ready for the turn after.',
         mid: 'Plant with [W01] on turn 3 or 4 beside [W02], [M27] or [M23]. More Guards next to the Bomb split the enemy’s attacks. [W03] is Quick and gives everything +0/+2 on the enemy turn, and [S07] and [S03] blunt the attacker that would finish the Bomb.',
-        late: '[W04] adds a tick and draws, so a Bomb can go off at the start of your very next turn. [W05] plants a fresh Bomb with a 3/5 Guard if the first one fell. [M16] and [M19] are the walls, and [S12] clears a board that threatens to break through.',
+        late: '[W04] gives a monster +0/+3 and draws: put it on the Bomb the turn before it would go off. [W05] plants a fresh Bomb with a 3/5 Guard if the first one fell. [M16] and [M19] are the walls, and [S12] clears a board that threatens to break through.',
         keyCards: [
           ['W01', 'Starts the clock and puts a 0/5 Guard Bomb on the board.'],
-          ['W04', 'One more tick: two turns become one.'],
+          ['W04', '+0/+3 on the Bomb and a card: the last turn is the one they try hardest.'],
           ['W05', 'A second Bomb, and a Guard to stand beside it.'],
         ],
         tips: [
@@ -135,7 +135,7 @@ export const GUIDES = {
         ],
       },
       'Until Dawn': {
-        plan: '[W01] starts Survive the Night: from then on, every one of your turns that starts strikes another hour, and at 6 you win. You don’t need to kill anything, you need to be alive, so nearly every card here is a wall, a heal or a way to blunt an attack.',
+        plan: '[W01] starts Survive the Night: from then on, every one of your turns that starts strikes another hour, and at 12 the sun comes up and you win. You don’t need to kill anything, you need to be alive, so nearly every card here is a wall, a heal or a way to blunt an attack.',
         early: 'Play [W01] on turn 1 or 2: the sooner the clock starts, the sooner dawn comes. [M05], [M07] and [S04] stand in front of you.',
         mid: '[W02] summons a 0/4 Barricade with Guard and draws. [M22] and [M11] are big Guards, and [S01], [S13] and [W04] are Quick: they shrink an attacker on the enemy turn. [W03] is a 0/7 Guard that moves the clock an hour as it lands.',
         late: '[W05] moves the clock an hour and heals 5, and [S08] heals 6. [S15] and [S12] deal with a board that grows too big, and [M15] ends things the old way if the enemy runs out of cards.',
@@ -207,7 +207,7 @@ export const GUIDES = {
         ],
       },
       'Coin Hunt': {
-        plan: '[W01] starts Coin Rush and collects the first Coin, and so does [W02]. Each time one of your monsters hits the enemy player or destroys an enemy monster by attacking it, you collect another, and at 10 you win. Double Jump gets you past Guards to the enemy player, and stomping blockers pays too.',
+        plan: '[W01] starts Coin Rush and collects the first Coin, and so does [W02]. Each time one of your monsters hits the enemy player or destroys an enemy monster by attacking it, you collect another, and at 11 you win. Double Jump gets you past Guards to the enemy player, and stomping blockers pays too.',
         early: '[M01], [M03] and [M04] attack from turn 2. Play [W01] early: Coins only count once Coin Rush has started.',
         mid: '[W02] collects a Coin as it lands and jumps Guards. [W04] collects one at the start of every one of your turns. [S07] gives +2 ATK and Double Jump for a turn, and [S14] softens a blocker so an attack finishes it.',
         late: '[W03] collects two Coins and draws. [W05], [M10] and [M17] have Rush, so each is a Coin the turn it lands.',
@@ -218,7 +218,7 @@ export const GUIDES = {
         ],
         tips: [
           'A hit on the enemy player and a kill both collect a Coin, so attack with everything every turn.',
-          'Count Coins against attackers: at 7, three Rush attacks end it.',
+          'Count Coins against attackers: at 8, three Rush attacks end it.',
         ],
       },
     },
@@ -281,7 +281,7 @@ export const GUIDES = {
       'Hero’s Journey': {
         plan: 'Start Max Level with [W01], then pour XP into one monster until it reaches Level 4 (9 XP) and you win. Every 3 XP is also +2/+2, so the hero gets harder to kill as it climbs. If it dies, its levels go with it, so raise one hero rather than spreading XP thin.',
         early: '[W01] starts the quest and gives a friendly monster 1 XP. [W02] starts it too, gains 1 XP as it lands and has Battle Training, like [M01] and [M05].',
-        mid: '[W03] gives 3 XP at once and [S01] gives 2. [W04] is a Guard that gives another random friendly monster 1 XP every turn end, so it’s best when the hero is your only other monster. [M07] and [M23] guard the hero.',
+        mid: '[W03] gives 3 XP at once and [S01] gives 2. [W04] is a 1/6 Guard that gives every other friendly monster 1 XP at each turn end, so the hero levels steadily behind it. [M07] and [M23] guard the hero.',
         late: '[W05] gives every monster 2 XP. [S11] adds +0/+3 and Fortify, and [S13] fully heals the hero and adds 1 XP at Quick speed. [M14] can be the hero itself: it gains 2 XP as it lands.',
         keyCards: [
           ['W01', 'Starts the quest and puts the first XP on your hero.'],
@@ -351,7 +351,7 @@ export const GUIDES = {
         ],
       },
       'Endurance Race': {
-        plan: '[W01] starts the Final Lap. From then on every Nitro you gain counts as distance, and at 12 (three laps of 4) you win. Spending Nitro doesn’t lose distance, so Boost freely.',
+        plan: '[W01] starts the Final Lap. From then on every Nitro you gain counts as distance, and at 18 (three laps of 6) you win. Spending Nitro doesn’t lose distance, so Boost freely.',
         early: 'Play [W01] first: Nitro gained before it doesn’t count. [M04], [M19] and [S03] add Nitro from turn 1.',
         mid: '[M11] and [W02] gain 1 Nitro at the start of every one of your turns, and [W02] and [M13] are Guards. [W03] gains 3 at once, and [S11] gains 2 and draws.',
         late: '[W04] gains 2 as it lands and 1 more every turn end. [W05] and [M09] add 2 each. [M24] and [S13] spend Nitro on removal without costing you distance.',
@@ -423,10 +423,10 @@ export const GUIDES = {
         ],
       },
       'Infinite Combo': {
-        plan: 'Start Ultra Combo with [W01], then land 8 hits in a single turn: every card you play and every attack you make that turn is a hit. The count starts over each turn, so build up a hand and a board, then spend it all at once.',
+        plan: 'Start Ultra Combo with [W01], then land 9 hits in a single turn: every card you play and every attack you make that turn is a hit. The count starts over each turn, so build up a hand and a board, then spend it all at once.',
         early: '[W01] and [W02] cost nothing and draw. [M11], [M18] and [M01] are cheap bodies that become attacks later.',
         mid: 'Fill the board: [W04] and [M16] summon a 2/1 Assist Fighter with Rush, and [W05] is a 2/2 with Rush that brings its own Assist. Every monster on the board is a hit on the big turn. Keep [S01] for whatever the enemy tries to remove.',
-        late: 'The big turn: free cards ([S14], [W02]) and 1-cost draw ([S04], [W03]) count as hits and find more. Four attacks plus four cards make eight.',
+        late: 'The big turn: [W01] is free, and 1-cost draw ([W02], [S04], [W03]) counts as hits and finds more. Four attacks plus five cards make nine.',
         keyCards: [
           ['W01', 'Free, draws a card, and starts the combo meter.'],
           ['W03', 'Draws one, or two once you’ve played two other cards this turn.'],
@@ -495,7 +495,7 @@ export const GUIDES = {
         ],
       },
       'Golden Boot': {
-        plan: '[W01] starts the Championship. Each time one of your monsters hits the enemy player it scores a goal, and 6 goals win the title. The damage still counts too, so every goal is also a step toward the usual win.',
+        plan: '[W01] starts the Championship. Each of your turns in which one of your monsters hits the enemy player scores a goal (one a turn), and 7 goals win the title. The damage still counts too, so every goal is also a step toward the usual win.',
         early: '[W01] kicks off with a 1/1 Benchwarmer. [M01] and [M05] have Momentum, and [W02] has Rush: a shot the turn it lands.',
         mid: 'Guards are the defense. [W03] gives your monsters Double Jump for a turn, so every attack can go at the enemy player, and [S01] gives one monster Rush. [W04] scores a goal straight away, no attack needed.',
         late: '[W05] and [M11] have Rush, and [W05] Double Jumps too. [S15] summons two Benchwarmers and gives your monsters Rush for the turn.',
@@ -505,7 +505,7 @@ export const GUIDES = {
           ['W04', 'A goal from the spot, whatever the defense.'],
         ],
         tips: [
-          'Goals count per hit, not per damage: five small attackers score faster than one big one.',
+          'One hit a turn is a goal; the rest is damage. Spread your attacks over turns rather than spending everything at once.',
           'Save [W03] for a turn with three or more attackers.',
         ],
       },
@@ -567,7 +567,7 @@ export const GUIDES = {
         ],
       },
       'Grand Conquest': {
-        plan: '[W01] declares World Conquest: start one of your turns with 4 or more monsters on the board and the world is yours. The enemy gets a whole turn to break it, so they have to be hard to kill, and you want spares to refill the gaps.',
+        plan: '[W01] declares World Conquest: start 2 of your turns with 4 or more monsters on the board and the world is yours. The enemy gets a whole turn to break it, so they have to be hard to kill, and you want spares to refill the gaps.',
         early: '[M02], [M19] and [M03] are cheap bodies, and [M02] adds Bandwidth. Structures such as [M07] and the Barricade from [S03] count as monsters too.',
         mid: '[W01] summons a Soldier as it declares, and [W02], [W03] and [S06] add more. [M11] summons a Soldier at the start of each of your turns, before the board is counted.',
         late: '[W05] is a 3/4 with Fortify that declares World Conquest too and brings two Soldiers. [W04] gives everything Fortify and +0/+1 at Quick speed, right when the enemy tries to clear the board, and [S14] adds two Barricades and draws.',
@@ -577,7 +577,7 @@ export const GUIDES = {
           ['M11', 'Fills a gap at the start of your turn, just before the count.'],
         ],
         tips: [
-          'The board is counted when your next turn begins, so fill it at the end of your turn.',
+          'The board is counted when your next turn begins, so fill it at the end of your turn. A turn short of 4 counts nothing, but loses nothing either.',
           'Limited Format caps boards at 4, which is still enough: it only takes away your spare slot.',
         ],
       },
@@ -639,7 +639,7 @@ export const GUIDES = {
         ],
       },
       'Population Boom': {
-        plan: 'Sign the [W01] City Charter to start Metropolis, then grow the Population to 15. Every Citizen you summon adds 1 and every District adds 2. The board holds only 5, so a full board stops your growth: trade Citizens away and keep summoning.',
+        plan: 'Sign the [W01] City Charter to start Metropolis, then grow the Population to 22. Every Citizen you summon adds 1 and every District adds 2. The board holds only 5, so a full board stops your growth: trade Citizens away and keep summoning.',
         early: '[W01] summons the first Citizen. [M16] and [M04] summon more, [M19] leaves one when it dies, and [S03] builds a District Block for 2 Population.',
         mid: '[W02] is a District that starts Metropolis too and brings a Citizen: 3 Population for 2 Bandwidth. [M09] and [W03] summon two and three Citizens. [W04] and [M12] summon a Citizen at the start of every one of your turns.',
         late: '[W05] adds 2 Population without needing a free slot. [M15] summons four Citizens and [S10] a Landmark, which is a District.',
@@ -713,11 +713,11 @@ export const GUIDES = {
       Patience: {
         plan: 'Solitaire: build the foundation from Ace to 6. Play a card that costs 1, then one that costs 2, and so on up to 6, in that order; cards played in between don’t break it. [W01] starts it, and since it costs 1 it is your Ace.',
         early: '[W01] is the Ace and draws a card. Then any 2 ([W02], [M03], [S07]) and any 3 ([W03], [S08]).',
-        mid: 'The 4s ([W04], [M12]) and 5s ([M14], [M23]) are the slow part: a 4 and then a 5 takes two turns until you have 9 Bandwidth. [W04] draws two and heals 3 while you wait.',
-        late: 'The 6 is [W05] or [M24]. Only what you pay counts, so Tax or a Typo can push a card onto the wrong number, and [S03] can pull a monster onto the right one.',
+        mid: 'The 4s ([M12], [M11]) and 5s ([W04], [M14], [M23]) are the slow part: a 4 and then a 5 takes two turns until you have 9 Bandwidth. [W04] draws two and heals 3 while you wait.',
+        late: 'The 6 is [W05], so keep a slot free for it. Only what you pay counts, so Tax or a Typo can push a card onto the wrong number, and [S03] can pull a monster onto the right one.',
         keyCards: [
           ['W01', 'Starts Solitaire and is its own Ace.'],
-          ['W05', 'The 6 that finishes the foundation, and a 4/5 Guard that draws if it doesn’t.'],
+          ['W05', 'The 6 that finishes the foundation, and a 3/5 Guard that draws if it doesn’t.'],
           ['S03', 'Alt Art swaps the cost and Attack of each monster in your hand: a new number when you need one.'],
         ],
         tips: [

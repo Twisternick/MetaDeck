@@ -53,6 +53,7 @@ async function main() {
 
   report(ids, byKey, results, (Date.now() - started) / 1000);
   styleReport(results);
+  await winReport(ids, byKey, results);
   await snowballReport(ids, byKey, results);
   if ('cards' in args) await cardReport(results, byKey);
   if (args.json) fs.writeFileSync(args.json, JSON.stringify(results));
@@ -86,7 +87,7 @@ async function work() {
       state.log.length = 0;
       state.events.length = 0;
     }
-    out.push({ a: job.a, b: job.b, first: job.first, winner: state.winner, turns: state.turn, played: played.map(p => [...p]),
+    out.push({ a: job.a, b: job.b, first: job.first, winner: state.winner, turns: state.turn, ending: state.ending ?? null, played: played.map(p => [...p]),
       styles: state.players.map(p => p.style), how, ...lead.result() });
   }
   parentPort.postMessage(out);
@@ -164,6 +165,22 @@ function styleReport(results) {
   for (const [style, st] of Object.entries(by).sort((x, y) => y[1].face / y[1].attacks - x[1].face / x[1].attacks)) {
     console.log(style.padEnd(10) + String(st.games).padStart(7) + `${((100 * st.wins) / st.games).toFixed(0)}%`.padStart(7)
       + `${((100 * st.face) / (st.attacks || 1)).toFixed(0)}%`.padStart(9) + (st.kills / st.games).toFixed(1).padStart(12) + (st.turns / st.games).toFixed(1).padStart(7));
+  }
+}
+
+// How each deck won: by HP or through its objective, and on which turn (see src/engine/win-paths.js).
+async function winReport(ids, byKey, results) {
+  const { newWinTally, tallyWin, winPaths } = await import('../src/engine/win-paths.js');
+  const { OBJECTIVES } = await import('../src/engine/constants.js');
+  const t = newWinTally();
+  for (const r of results) tallyWin(t, r);
+  const rows = winPaths(t, ids);
+  if (!rows.some(p => p.byObjective)) return;
+  const turn = x => (x == null ? '-' : `T${x}`);
+  console.log('\nHow decks win (turns count both players) · win turn median / fastest 10% · objective win median / fastest 10% / fastest');
+  for (const p of rows) {
+    const how = p.byObjective ? `${Math.round(p.byObjective * 100)}% ${OBJECTIVES[p.objective].name}` : 'all by HP';
+    console.log(`${byKey[p.id].name.slice(0, 20).padEnd(21)}${how.padEnd(26)}${turn(p.median).padStart(5)}${turn(p.fast).padStart(5)}  ${turn(p.objMedian).padStart(5)}${turn(p.objFast).padStart(5)}${turn(p.objFastest).padStart(5)}  ${p.verdict.label}`);
   }
 }
 

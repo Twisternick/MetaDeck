@@ -4076,19 +4076,133 @@ body:has(#app > .match) .bg-grain { opacity: .045; }
   font-family: var(--tech); font-weight: 700; font-size: 10px; letter-spacing: .8px; text-transform: uppercase;
   padding: 1px 6px; border-radius: 6px; background: rgba(20,8,30,.85); border: 1px solid color-mix(in srgb, var(--violet) 60%, transparent); color: #ffd0d0; }
 .minion-ruled s { text-decoration-color: var(--bad); text-decoration-thickness: 2px; }
-/* Objective tracker: gold plate whose fill grows with progress, pulsing once one more step wins. */
-.hero-meta .objective {
-  flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap;
-  position: relative; overflow: hidden; cursor: help; color: var(--gold-ink);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 34%, transparent) var(--pct), rgba(6,8,22,.7) var(--pct));
+/* ---------- objectives (ui/objective-view.js): each genre's own way to win ---------- */
+/* Every objective has its own colour (--obj) and its own track: a fuse, clock hours, Coins, laps... */
+[data-obj] { --obj: var(--accent); }
+[data-obj="SearchAndDestroy"] { --obj: #ff5a4e; }
+[data-obj="SurviveTheNight"] { --obj: #b28cff; }
+[data-obj="CoinRush"] { --obj: #ffd35c; }
+[data-obj="MaxLevel"] { --obj: #ffb648; }
+[data-obj="FinalLap"] { --obj: var(--nitro); }
+[data-obj="UltraCombo"] { --obj: #ff4fa3; }
+[data-obj="Championship"] { --obj: #34f5a2; }
+[data-obj="WorldConquest"] { --obj: #6aa3ff; }
+[data-obj="Metropolis"] { --obj: #3fd1c8; }
+[data-obj="Solitaire"] { --obj: #d39bff; }
+
+/* The plate: beside the mat, the enemy's above the End Turn button and yours below it. */
+.objective-plate {
+  position: absolute; right: 18px; width: 188px; z-index: 4; display: grid; gap: 7px; padding: 10px 12px 11px; cursor: help;
+  border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--obj) 55%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--obj) 22%, rgba(8,10,26,.94)), rgba(8,10,26,.94) 62%);
+  box-shadow: 0 12px 30px -12px #000, 0 0 24px -10px var(--obj), inset 0 1px 0 rgba(255,255,255,.08);
+  animation: obj-in .5s var(--ease-spring) both;
 }
-.hero-meta .objective .objective-name { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.hero-meta .objective b { margin-left: auto; color: #fff; font-variant-numeric: tabular-nums; }
-.hero-meta .objective.near { animation: objective-near 1.4s var(--ease-out) infinite; }
-@keyframes objective-near {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
-  50% { box-shadow: 0 0 14px 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+.objective-plate.mine { top: calc(50% + 62px); }
+.objective-plate.theirs { bottom: calc(50% + 62px); }
+.objective-plate.waiting { opacity: .7; filter: saturate(.45); border-style: dashed; }
+.objective-plate:focus-visible { outline: 2px solid var(--obj); outline-offset: 3px; }
+.objective-plate.near { animation: obj-in .5s var(--ease-spring) both, obj-near 1.3s var(--ease-out) .5s infinite; }
+.objective-plate.theirs.near { --near: var(--bad); border-color: color-mix(in srgb, var(--bad) 70%, transparent); }
+@keyframes obj-in { from { opacity: 0; transform: translateX(24px) scale(.92); } }
+@keyframes obj-near {
+  0%, 100% { box-shadow: 0 12px 30px -12px #000, 0 0 18px -8px var(--near, var(--obj)); }
+  50% { box-shadow: 0 12px 30px -12px #000, 0 0 30px 2px var(--near, var(--obj)); }
+}
+.obj-kicker { font: 700 10px var(--tech); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.objective-plate.theirs .obj-kicker { color: color-mix(in srgb, var(--bad) 55%, var(--muted)); }
+.obj-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.obj-head .art-icon { font-size: 18px; flex: none; }
+.obj-name { min-width: 0; line-height: 1.05; font: 700 15px/1.05 var(--tech); letter-spacing: .5px; text-transform: uppercase; color: #fff; }
+.obj-count { margin-left: auto; font: 700 19px var(--tech); font-variant-numeric: tabular-nums; color: var(--obj); text-shadow: 0 0 12px color-mix(in srgb, var(--obj) 60%, transparent); }
+.obj-hint { font-size: 12px; line-height: 1.3; color: #d9deff; }
+.objective-plate.waiting .obj-hint { color: var(--muted); }
+
+/* The track: one mark per step. */
+.obj-track { display: flex; align-items: flex-end; gap: 4px; }
+.obj-track .mark {
+  flex: 1 1 0; min-width: 6px; height: 10px; border-radius: 3px; display: grid; place-items: center;
+  font: 700 10px var(--tech); font-style: normal; color: var(--dim);
+  background: rgba(255,255,255,.07); border: 1px solid color-mix(in srgb, var(--obj) 30%, transparent);
+  transition: background-color .3s var(--ease-out), box-shadow .3s var(--ease-out), transform .35s var(--ease-spring), color .3s;
+}
+.obj-track .mark.on { background: var(--obj); border-color: color-mix(in srgb, var(--obj) 60%, #fff); box-shadow: 0 0 8px color-mix(in srgb, var(--obj) 70%, transparent); color: #10121f; }
+.obj-track .mark.next { border-color: var(--obj); animation: mark-next 1.1s var(--ease-out) infinite; }
+@keyframes mark-next { 50% { box-shadow: 0 0 10px color-mix(in srgb, var(--obj) 80%, transparent); transform: translateY(-2px); } }
+/* Search and Destroy: two thick fuse segments that burn toward the Bomb */
+[data-obj="SearchAndDestroy"] .mark { height: 14px; border-radius: 7px; }
+/* Survive the Night: numbered hours */
+[data-obj="SurviveTheNight"] .mark { height: auto; aspect-ratio: 1; max-width: 22px; border-radius: 50%; font-size: 9px; }
+[data-obj="SurviveTheNight"] .mark.on { background: radial-gradient(circle at 40% 35%, #fff3c4, #ffc861 55%, #c77b1c); color: #2a1606; }
+/* Coin Rush: Coins */
+[data-obj="CoinRush"] .mark { height: auto; aspect-ratio: 1; max-width: 14px; border-radius: 50%; }
+[data-obj="CoinRush"] .mark.on { background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd35c 45%, #b8860b); box-shadow: inset 0 0 0 2px rgba(120,80,0,.35), 0 0 8px rgba(255,211,92,.7); }
+/* Max Level: four rising level bars */
+[data-obj="MaxLevel"] .mark:nth-child(1) { height: 8px; } [data-obj="MaxLevel"] .mark:nth-child(2) { height: 12px; }
+[data-obj="MaxLevel"] .mark:nth-child(3) { height: 15px; } [data-obj="MaxLevel"] .mark:nth-child(4) { height: 18px; }
+[data-obj="MaxLevel"] .mark:nth-child(5) { height: 22px; }
+/* Final Lap: three laps of four, the laps spaced apart */
+[data-obj="FinalLap"] .mark { height: 8px; }
+[data-obj="FinalLap"] .mark.lap-start { margin-left: 6px; }
+/* Ultra Combo: slanted hit bars */
+[data-obj="UltraCombo"] .mark { height: 14px; transform: skewX(-16deg); }
+/* Championship: footballs */
+[data-obj="Championship"] .mark { flex: 0 0 18px; height: 18px; border-radius: 50%; }
+[data-obj="Championship"] .mark.on { background: radial-gradient(circle at 35% 30%, #fff, #dfe8ff 50%, #8fa0c8); box-shadow: 0 0 10px rgba(52,245,162,.6); }
+/* World Conquest: four territory flags */
+[data-obj="WorldConquest"] .mark { height: 22px; border-radius: 3px 12px 3px 3px; }
+/* Metropolis: a skyline that rises as it grows */
+[data-obj="Metropolis"] .mark:nth-child(3n + 1) { height: 10px; } [data-obj="Metropolis"] .mark:nth-child(3n + 2) { height: 16px; }
+[data-obj="Metropolis"] .mark:nth-child(3n) { height: 13px; }
+[data-obj="Metropolis"] .mark { min-width: 4px; border-radius: 2px 2px 0 0; }
+.objective-plate[data-obj="Metropolis"] .obj-track, .objective-plate[data-obj="FinalLap"] .obj-track { gap: 2px; }
+/* Solitaire: the foundation, Ace to 6, as cards */
+[data-obj="Solitaire"] .mark { height: 28px; border-radius: 4px; font-size: 13px; }
+[data-obj="Solitaire"] .mark.on { background: linear-gradient(160deg, #fffaf0, #e9dfc8); color: #3a2160; border-color: #fff; }
+[data-obj="Solitaire"] .mark.next { border-style: dashed; color: var(--obj); }
+
+/* Narrow screens: no room for the plate, so a pill beside the hero. */
+.objective-pill { display: none; }
+@media (max-width: 1180px) { .objective-plate { right: 10px; width: 168px; } }
+@media (max-width: 900px) {
+  .objective-plate { display: none; }
+  .objective-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px; border-radius: 999px; cursor: help;
+    font: 700 13px var(--tech); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, var(--obj) 65%, transparent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--obj) 45%, transparent) var(--pct), rgba(6,8,22,.85) var(--pct));
+  }
+  .objective-pill.near { animation: obj-near 1.3s var(--ease-out) infinite; }
+}
+
+/* On the board: the monster the objective hangs on (the Bomb, the hero being leveled). */
+.slot > .obj-badge {
+  position: absolute; left: 50%; top: -11px; transform: translateX(-50%); z-index: 6; pointer-events: none; white-space: nowrap;
+  padding: 2px 9px; border-radius: 999px; font: 700 11px var(--tech); letter-spacing: .8px; text-transform: uppercase; color: #fff;
+  background: rgba(8,10,26,.94); border: 1px solid var(--obj); box-shadow: 0 0 12px -2px var(--obj);
+}
+.obj-badge.bomb { --obj: #ff5a4e; }
+.obj-badge.bomb.hot { background: #8e1d16; animation: obj-hot .8s var(--ease-out) infinite; }
+.obj-badge.level { --obj: #ffb648; }
+@keyframes obj-hot { 50% { box-shadow: 0 0 20px 3px #ff5a4e; } }
+@media (max-width: 900px) {
+  .slot > .obj-badge { top: -8px; left: -4px; right: -4px; transform: none; padding: 1px 4px; font-size: 9px; letter-spacing: .3px; white-space: normal; text-align: center; line-height: 1.1; }
+}
+
+/* In the hand: a card that starts the objective, or the next Solitaire number. */
+.card > .obj-ribbon {
+  position: absolute; left: 50%; top: -.9em; transform: translateX(-50%); z-index: 8; pointer-events: none; white-space: nowrap;
+  padding: .15em .7em; border-radius: 999px; font: 700 .8em var(--tech); letter-spacing: .06em; text-transform: uppercase;
+  color: #1c1405; background: linear-gradient(180deg, #ffe9a6, var(--accent)); box-shadow: 0 0 14px -2px var(--accent), 0 2px 0 rgba(0,0,0,.4);
+}
+.card > .obj-ribbon.next { color: #fff; background: linear-gradient(180deg, #e3b8ff, #9a5ad8); box-shadow: 0 0 14px -2px #d39bff, 0 2px 0 rgba(0,0,0,.4); }
+
+/* Banners: an objective started, or one step from done (red when it's the enemy's). */
+.turn-banner.objective { --c: var(--accent); }
+.turn-banner.objective.theirs { --c: var(--bad); }
+.turn-banner.objective .turn-banner-inner { font-size: clamp(30px, calc(5.5vw / var(--zoom)), 68px); white-space: normal; text-align: center; max-width: 92vw; }
+.turn-banner.objective:not(.near) .turn-banner-inner::before {
+  content: 'Objective'; display: block; margin-bottom: .2em; font: 700 .3em var(--tech); letter-spacing: .35em; -webkit-text-stroke: 0;
 }
 .match-result .objective-win { font-family: var(--tech); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
 .hero-meta .objection { color: #ffd0d0; border-color: color-mix(in srgb, var(--bad) 55%, transparent); cursor: help; }

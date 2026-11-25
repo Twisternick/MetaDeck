@@ -380,7 +380,7 @@ ${data.styles.length ? `<div><h2>By play style</h2>
 <h2>Decks</h2>
 <p>A deck is 40 cards from one genre's pool, at most 2 copies of each. Every genre comes with four <a href="/decks">ready-made decks</a>, the first of them free.</p>
 <h2>Objectives</h2>
-<p>Every genre also has its own way to win. A card starts the objective, a tracker on your hero shows how far along it is, and completing it wins the match on the spot. Each genre’s Solitaire deck is built to play for it.</p>
+<p>Every genre also has its own way to win. A card starts the objective (a deck's cheapest objective card is always in its opening hand), a tracker shows how far along it is, and completing it wins the match on the spot. Each genre’s Solitaire deck is built to play for it.</p>
 <dl class="glossary">${Object.values(OBJECTIVES).map(o => `<dt>${esc(o.name)} <small>(${esc(DECKS.find(d => d.id === o.deck).name)})</small></dt><dd>${esc(o.text)}</dd>`).join('')}</dl>
 <h2>Keywords</h2>
 <dl class="glossary">${kw.map(k => `<dt>${esc(k.name)}</dt><dd>${esc(k.text)}</dd>`).join('')}</dl>

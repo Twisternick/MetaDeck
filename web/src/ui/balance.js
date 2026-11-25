@@ -11,6 +11,8 @@ import { h, storage, rectOf } from './dom.js';
 import { removeFx, deckEmblem } from './fx.js';
 import { DECKS, CARDS, STYLES, starterDecks, deckList } from '../data/index.js';
 import { LEAD_TURNS, LEAD_MIN, newLeadTally, tallyLead } from '../engine/snowball.js';
+import { newWinTally, tallyWin, winPaths, FAST_OBJECTIVE_TURN } from '../engine/win-paths.js';
+import { OBJECTIVES } from '../engine/constants.js';
 import { newCardTally, tallyCards, cardImpact } from '../engine/card-stats.js';
 import { newGuide, addToGuide, guideRows, guideRate, MIN_SAMPLE } from '../engine/card-guide.js';
 
@@ -106,6 +108,7 @@ export function balanceLab(root, { onBack }) {
   const styleSection = h('section', { class: 'rise', style: { '--i': 5 } }, h('h2', null, 'Play styles'), styleTable);
   const cardTable = h('div', { class: 'bl-cards' });
   const snowballTable = h('div', { class: 'bl-table-wrap' });
+  const winTable = h('div', { class: 'bl-table-wrap' });
   let rows = {}, cells = {};
 
   // Rebuilds the board and grid for the chosen scope and shows that scope's last results, if any.
@@ -150,6 +153,7 @@ export function balanceLab(root, { onBack }) {
     themeTable.replaceChildren(h('p', { class: 'muted bl-empty' }, "Each variant against its own theme's other variants, next to how it does against the other themes."));
     cardTable.replaceChildren();
     snowballTable.replaceChildren(h('p', { class: 'muted bl-empty' }, `How often the side that is ahead at turn ${SNOWBALL_TURN} goes on to win, and how often each deck comes back from behind.`));
+    winTable.replaceChildren(h('p', { class: 'muted bl-empty' }, 'How each deck won its games, by bringing the enemy to 0 HP or through its objective, and on which turn.'));
     summary.replaceChildren();
     if (!stats) return;
     for (const r of ids) for (const c of ids) {
@@ -179,6 +183,7 @@ export function balanceLab(root, { onBack }) {
     h('section', { class: 'rise', style: { '--i': 3 } }, h('h2', null, 'Win rate'), board),
     h('section', { class: 'rise', style: { '--i': 4 } }, h('h2', null, "Matchups · row deck's win rate"), gridWrap, gridLegend),
     h('section', { class: 'rise', style: { '--i': 5 } }, h('h2', null, 'Balance check'), verdictTable),
+    h('section', { class: 'rise', style: { '--i': 5 } }, h('h2', null, 'How decks win'), winTable),
     themeSection,
     styleSection,
     h('section', { class: 'rise', style: { '--i': 6 } }, h('h2', null, 'Snowball check'), snowballTable),
@@ -725,6 +730,19 @@ export function balanceLab(root, { onBack }) {
             h('td', { class: 'wrap' }, st.members.map(d => `${ENTRY[d.id].name} ${pct(d.rate)}`).join(' · ')))))),
         h('p', { class: 'muted bl-legend' }, `Each row pools every game its style's variants played against the column style (same-theme games left out). Style tags live in src/data/starters.js. Dominant is over ${pct(FAVORED)} against the other styles, Behind under ${pct(UNFAVORED)}.`));
     }
+    const turnCell = (x, cls = '') => h('td', { class: x == null ? 'muted' : cls }, x == null ? '–' : `T${x}`);
+    winTable.replaceChildren(
+      h('table', { class: 'bl-table' },
+        h('thead', null, h('tr', null, ['Deck', 'Wins', 'By HP', 'By objective', 'Win turn · median', 'fastest 10%', 'Objective win · median', 'fastest 10%', 'fastest', 'Verdict'].map(t => h('th', null, t)))),
+        h('tbody', null, report.paths.map((p, i) => h('tr', { class: 'rise', style: { '--i': i, '--deck': ENTRY[p.id].color } },
+          cellDeck(p.id),
+          h('td', null, p.wins.toLocaleString()),
+          h('td', null, pct(p.byHp)),
+          h('td', { class: p.byObjective ? 'good' : 'muted', title: p.objective ? OBJECTIVES[p.objective].name : '' }, p.byObjective ? `${pct(p.byObjective)} · ${OBJECTIVES[p.objective].name}` : '–'),
+          turnCell(p.median), turnCell(p.fast),
+          turnCell(p.objMedian), turnCell(p.objFast, p.objFast != null && p.objFast < FAST_OBJECTIVE_TURN ? 'bad' : ''), turnCell(p.objFastest),
+          h('td', null, h('span', { class: `bl-verdict ${p.verdict.kind}`, title: p.verdict.why }, p.verdict.label)))))),
+      h('p', { class: 'muted bl-legend' }, `Turns count both players' turns, like the turn counter in a match. "Fastest 10%" is the turn by which a tenth of those wins were over. An objective win that early in one game in ten (before turn ${FAST_OBJECTIVE_TURN}) is flagged: that's faster than an aggro deck's fastest tenth of wins, around turn 11.`));
     const sb = report.snowball;
     const rateCell =(c, good) => h('td', { class: c && good(c[0] / c[1]) ? '' : c ? 'bad' : 'muted' }, c ? pct(c[0] / c[1]) : '–');
     const inTarget = x => x <= SNOWBALL_TARGET[1];
@@ -802,7 +820,7 @@ function newStats(scope) {
     scope, ids, games: 0, assigned: 0, draws: 0, turns: 0, decided: 0, firstWins: 0,
     played: Object.fromEntries(ids.map(id => [id, 0])),
     archPlayed: Object.fromEntries(archs.map(id => [id, 0])),
-    total: 0, grid: {}, cards: newCardTally(), lead: newLeadTally(),
+    total: 0, grid: {}, cards: newCardTally(), lead: newLeadTally(), wins: newWinTally(),
   };
 }
 
@@ -811,6 +829,7 @@ function addGame(s, r) {
   s.turns += r.turns;
   s.played[r.a]++; s.played[r.b]++;
   tallyLead(s.lead, r);
+  tallyWin(s.wins, r);
   for (const [me, op] of [[r.a, r.b], [r.b, r.a]]) ((s.grid[me] ??= {})[op] ??= [0, 0])[1]++;
   if (r.winner === 'draw') { s.draws++; s.grid[r.a][r.b][0] += 0.5; s.grid[r.b][r.a][0] += 0.5; }
   else {
@@ -897,7 +916,7 @@ function analyze(s) {
   }
   cards.sort((a, b) => b.delta - a.delta);
   return {
-    decks, themes, styles, cards, rare, snowball: snowballOf(s),
+    decks, themes, styles, cards, rare, snowball: snowballOf(s), paths: winPaths(s.wins ?? newWinTally(), s.ids),
     avgTurns: s.turns / (s.games || 1),
     firstRate: s.firstWins / (s.decided || 1),
     noise: 1.96 * Math.sqrt(0.25 / Math.max(1, s.gamesPer)), // 95% interval on one matchup
@@ -1037,6 +1056,10 @@ function runMarkdown(s) {
     out.push(`| Style | Variants | vs other styles | ${order.map(o => `vs ${o}`).join(' | ')} | Verdict |`, `|---|---|---|${order.map(() => '---').join('|')}|---|`);
     for (const st of r.styles) out.push(`| ${st.style} | ${st.members.map(d => `${ENTRY[d.id].name} ${pct(d.rate)}`).join(', ')} | ${(st.rate * 100).toFixed(1)}% | ${order.map(o => (o === st.style ? '·' : cell(st.vs[o]))).join(' | ')} | ${st.verdict.label}: ${st.verdict.why} |`);
   }
+  const turn = x => (x == null ? '–' : `T${x}`);
+  out.push('', h3('How decks win'), '', `Turns count both players' turns, like the turn counter in a match. "Fastest 10%" is the turn by which a tenth of those wins were over; objective wins that early before turn ${FAST_OBJECTIVE_TURN} are flagged.`, '',
+    '| Deck | Wins | By HP | By objective | Win turn: median | fastest 10% | Objective win: median | fastest 10% | fastest | Verdict |', '|---|---|---|---|---|---|---|---|---|---|');
+  for (const p of r.paths) out.push(`| ${label(p.id)} | ${p.wins} | ${pct(p.byHp)} | ${p.byObjective ? `${pct(p.byObjective)} (${OBJECTIVES[p.objective].name})` : '–'} | ${turn(p.median)} | ${turn(p.fast)} | ${turn(p.objMedian)} | ${turn(p.objFast)} | ${turn(p.objFastest)} | ${p.verdict.label}: ${p.verdict.why} |`);
   const ids = s.ids;
   out.push('', h3("Matchups (row deck's win rate vs column deck)"), '', `| | ${ids.map(id => ENTRY[id].name).join(' | ')} |`, `|---|${ids.map(() => '---').join('|')}|`);
   for (const row of ids) out.push(`| **${label(row)}** | ${ids.map(c => (row === c ? '·' : s.grid[row]?.[c] ? pct(s.grid[row][c][0] / s.grid[row][c][1]) : '–')).join(' | ')} |`);

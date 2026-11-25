@@ -968,3 +968,40 @@ In the full round robin of all 40 starters (60 games per pairing), every list wi
 ## OP Card
 
 A 10-mana Card Game legendary with every keyword in the game except Structure, which would stop it attacking. Its stats barely matter. Rush lets it attack (and leave Stealth) the turn it lands, and from then on Guard, Powered Up, Checkpoint and Fortify make any body a wall that takes about three hits. A 2/2 tested as strong as a 7/7. With no drawback, one copy in place of Holo Chase Dragon lifted a Card Game list 6–8 points, and two copies 18–25. The price is now **Play: deal 8 damage to you**, which simulated as about even for one copy in Banlist Control and Copy Combo, and +1.4 points in Topdeck Tempo. A turn-start discard was also tried and changed nothing. Its rarity is pinned to Legendary, so it didn't push Ban Hammer and Banned Card down a rarity.
+
+## Objectives, take two: a focused AI and goals set by speed
+
+Playing the Solitaire lists for their objective, a person could win far earlier than the AI did. Three things were wrong:
+- **The objective card was luck.** With two copies in 40 cards a list often never drew it. Now a deck's cheapest objective card always starts in its opening hand, like a quest. Balance then comes down to how fast each objective can be finished, and the goals are set by that.
+- **The AI scored the count, not the plan.** It now scores where each objective is heading (`goalPotential` in engine/ai.js):
+  - a living Bomb is half a tick ahead;
+  - a hero's XP toward its next level counts, not only whole levels;
+  - Ultra Combo counts the hits reachable this turn or next, so the AI saves its hand for one big turn;
+  - Solitaire counts the next numbers in hand and keeps a slot open for a monster it needs;
+  - World Conquest counts a board that will be counted next turn.
+
+  Solitaire lists weigh their objective 4× (was 2.5×). Every deck weighs the enemy's objective the same way, so it now kills the Bomb, the leveled hero and the conquering board on purpose.
+- **Some rules ran away.**
+  - **Championship:** five attackers scored five goals in one swing. It now scores one goal per turn in which you hit the enemy player.
+  - **World Conquest:** one full board won outright. It now needs 2 turn starts with 4+ monsters.
+  - **The Bomb:** two Bombs ticked twice. It now ticks once per turn while you have a working Bomb.
+  - **Metropolis:** it stalled with a full board. A Citizen or District token with no room now still counts.
+
+**Speed check ("goldfish").** Each Solitaire list played against an opponent that never acts and can't die, so only the objective can win. For comparison, an aggro starter kills such an opponent by turn 11–13 (median), a midrange one by 12–15. Before these fixes, with the objective card in hand, Championship finished at a median of turn 8, World Conquest turn 9 and the Bomb turn 9.
+
+| Objective | Goal | Card changes |
+|---|---|---|
+| Search and Destroy | 3 ticks (Bomb 0/5 → 0/7) | Tick Tock: +0/+3 to a monster and draw, instead of a tick |
+| Survive the Night | 12 hours (was 6) | |
+| Coin Rush | 11 Coins (was 10) | |
+| Max Level | Level 4 | Grindstone 2 → 3 mana, Double XP Weekend 3 → 4, Chosen One 2/4 → 2/5, Old Mentor 1/6 and 1 XP to every other friendly monster at turn end |
+| Final Lap | 18 Nitro (was 15) | |
+| Ultra Combo | 9 hits (was 8) | Frame Data 0 → 1 mana; Infinite Combo runs Kick Boxer instead of Jab |
+| Championship | 7 goals, one a turn (was 6, one a hit) | |
+| World Conquest | 2 turns held with 4+ monsters (was 4 monsters once) | |
+| Metropolis | 22 Population (was 15) | |
+| Solitaire | Ace to 6 | Patience 4 → 5 mana; King of the Stack 4/5 → 3/5; Patience list runs Card Collector for Mythic Rare |
+
+Tried and dropped: Ultra Combo at 10 hits (it won through the combo in only 18% of its wins); Ultra Meter at 1 mana; Hero's Journey at Level 5 (25%) or with one Gain XP; World Conquest with a 5-monster hold (19%); Solitaire to 7 (36%); Assist Call at 2 mana. Each made its deck weaker without making it slower.
+
+**Result** (every starter against every other, 40 games per pairing): every list wins 39% to 60%, and the play styles stay level (Solitaire 49%). The Balance lab and `npm run simulate` now report **How decks win**: each deck's share of wins by HP and by objective, and the median and fastest-10% win turn. An objective win before turn 11 in one game in ten is flagged as fast, which is faster than an aggro deck's fastest tenth of wins. Still flagged: Grand Conquest and Coin Hunt (fastest tenth by turn 10–11), and Hero's Journey and Infinite Combo (by turn 9). Those last two are also the weakest Solitaire lists (39% and 46%): they win fast when left alone, and lose when the enemy answers them.

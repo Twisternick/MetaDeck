@@ -50,6 +50,13 @@ export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = 
     const p = state.players[pid];
     p.deck = decks[pid].map(id => newCard(state, id, pid));
     if (shuffle) shuffle(p.deck); else shuffleInPlace(state, p.deck);
+    // A deck's cheapest objective card always starts in its opening hand (the deck is drawn from the end).
+    const starters = p.deck.filter(c => CARDS[c.id].effects.some(e => e.effectType === 'StartObjective'));
+    if (starters.length) {
+      const first = starters.reduce((a, b) => (CARDS[b.id].cost < CARDS[a.id].cost ? b : a));
+      p.deck.splice(p.deck.indexOf(first), 1);
+      p.deck.push(first);
+    }
   }
 
   const first = state.players[firstPlayer];
@@ -616,7 +623,11 @@ function resolveAttack(state, att, target) {
     att.attacks++;
     owner.attacksThisTurn++;
     damagePlayer(state, facePid, dmg);
-    if (dmg > 0) objectiveOn(state, att.owner, 'face');
+    if (dmg > 0) {
+      objectiveOn(state, att.owner, 'face');
+      const o = owner.objective;
+      if (o && o.lastHit !== state.turn) { o.lastHit = state.turn; objectiveOn(state, att.owner, 'faceTurn'); }
+    }
     afterAttack(state, att, false);
     return;
   }
@@ -712,7 +723,8 @@ function doEndTurn(state) {
   }
   if (state.rule?.id === 'BalancePatch') balancePatch(state);
   runTriggers(state, np.id, 'turnStart');
-  if (np.objective && OBJECTIVES[np.objective.id].measure === 'board') setObjective(state, np.id, monsters(state, np.id).filter(alive).length);
+  const held = np.objective && OBJECTIVES[np.objective.id];
+  if (held?.measure === 'held' && monsters(state, np.id).filter(alive).length >= held.hold) advanceObjective(state, np.id, 1);
   objectiveOn(state, np.id, 'turnStart');
   return OK;
 }
@@ -756,8 +768,13 @@ export function giveCard(state, pid, cardId) {
   return card;
 }
 
+// A Citizen or District token with no room on the board still moves into the city: it counts for
+// Metropolis all the same.
 function summonToken(state, pid, tokenId) {
-  return summon(state, pid, newCard(state, tokenId, pid));
+  const m = summon(state, pid, newCard(state, tokenId, pid));
+  if (!m && tokenId === 'token_citizen') objectiveOn(state, pid, 'citizen');
+  if (!m && CARDS[tokenId].keywords.includes('District')) objectiveOn(state, pid, 'district');
+  return m;
 }
 
 function removeFromBoard(state, m) {
@@ -889,8 +906,7 @@ function checkWinner(state) {
 // ---------------------------------------------------------------- objectives
 
 // Progress toward a player's objective (OBJECTIVES), as far as it can be read off the state now: the stored
-// count, except `level` and `hits`, which are read live, and `board`, which shows the board as it stands
-// (only the count at the start of the turn wins; doEndTurn stores that).
+// count, except `level` and `hits`, which are read live.
 export function objectiveProgress(state, pid) {
   const p = P(state, pid);
   const o = p.objective;
@@ -898,7 +914,6 @@ export function objectiveProgress(state, pid) {
   switch (OBJECTIVES[o.id].measure) {
     case 'level': return Math.max(0, ...monsters(state, pid).filter(alive).map(m => 1 + Math.floor(m.xp / LEVEL_UP_XP)));
     case 'hits': return state.active === pid ? p.playedThisTurn + p.attacksThisTurn : 0;
-    case 'board': return monsters(state, pid).filter(alive).length;
     default: return o.progress;
   }
 }
@@ -912,10 +927,14 @@ function startObjective(state, pid, id) {
 }
 
 // Something that counts toward objectives happened for `pid` (the `on` kinds in OBJECTIVES).
+// An objective that `needs` a monster (the Bomb) ticks at turn start only while one works (isn't Silenced).
 function objectiveOn(state, pid, kind, n = 1) {
   const o = P(state, pid).objective;
-  const per = o && OBJECTIVES[o.id].on?.[kind];
-  if (per) advanceObjective(state, pid, per * n);
+  const def = o && OBJECTIVES[o.id];
+  const per = def?.on?.[kind];
+  if (!per) return;
+  if (kind === 'turnStart' && def.needs && !monsters(state, pid).some(m => m.id === def.needs && alive(m) && !m.silenced)) return;
+  advanceObjective(state, pid, per * n);
 }
 
 function advanceObjective(state, pid, n) {

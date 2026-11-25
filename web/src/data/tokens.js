@@ -1,4 +1,4 @@
-import { M, fx } from './helpers.js';
+import { M } from './helpers.js';
 
 // Tokens are created by effects and never appear in decks. When they leave the board they vanish.
 export const TOKENS = [
@@ -12,5 +12,5 @@ export const TOKENS = [
   M('token_landmark', 'Landmark', 0, 5, 8, ['Guard', 'District'], [], { plural: 'Landmarks' }),
   M('token_benchwarmer', 'Benchwarmer', 0, 1, 1, ['Momentum'], [], { plural: 'Benchwarmers' }),
   M('token_assist', 'Assist Fighter', 0, 2, 1, ['Rush'], [], { plural: 'Assist Fighters' }),
-  M('token_bomb', 'Bomb', 0, 0, 5, ['Guard', 'Structure'], [fx('Advance', 1, 'None', { objective: 'SearchAndDestroy', trigger: 'turnStart' })], { plural: 'Bombs' }),
+  M('token_bomb', 'Bomb', 0, 0, 7, ['Guard', 'Structure'], [], { plural: 'Bombs' }), // ticks for Search and Destroy (engine/game.js)
 ].map(t => ({ ...t, isToken: true }));

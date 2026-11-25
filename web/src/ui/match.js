@@ -13,7 +13,7 @@ import {
 import {
   createGame, applyAction, legalActions, decisionPlayer, playInfo, attackInfo, attackTargets,
   effectiveCost, findMonster, playerRef, defOf, hasKeyword, hasGuard, attackBonuses, canBoost, boostCost,
-  printedCost, handAttack, canSummon, ruleTurnsLeft, objectiveProgress,
+  printedCost, handAttack, canSummon, ruleTurnsLeft,
 } from '../engine/game.js';
 import { chooseAction } from '../engine/ai.js';
 import { getDeck, deckList, CARDS } from '../data/index.js';
@@ -25,6 +25,7 @@ import { settingsButton } from './settings.js';
 import { reportDialog } from './report.js';
 import { founderBadge } from './founder.js';
 import { trackerOn, mulliganAdvice, trackerDrawer, ageLabel } from './tracker.js';
+import { objectivePlate, objectivePill, boardBadge, handRibbon } from './objective-view.js';
 
 // The preset emotes for online matches (the server only relays these ids: server/lobby.mjs EMOTES).
 const EMOTES = { hello: '👋 Hello!', wellplayed: '👏 Well played', thanks: '🙏 Thanks', oops: '😅 Oops', wow: '😮 Wow!', gg: '🤝 Good game' };
@@ -858,6 +859,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
       if (e.type === 'rule' && e.id) { callout(key, { keyword: 'House Rule', icon: ruleIcon(e.id), name: RULES[e.id].name, text: e.keyword ? `${kwName(e.keyword)} switched off` : 'New House Rule' }); continue; }
       if (e.type === 'objective') {
         const o = OBJECTIVES[e.id];
+        const who = e.pid === HUMAN && !spectate ? 'You' : state.players[e.pid].name;
+        if (e.start) showBanner(`${o.name}`, `objective${e.pid === HUMAN ? '' : ' theirs'}`);
+        else if (!e.done && e.progress === o.goal - 1) showBanner(`${who === 'You' ? 'One step from' : `${who}: one step from`} ${o.name}!`, `objective near${e.pid === HUMAN ? '' : ' theirs'}`);
         callout(key, { keyword: o.name, icon: kwIcon(o.name), name: o.name, color: OBJECTIVE_GOLD,
           text: e.done ? 'Complete!' : e.start ? `Objective: ${o.goal} ${o.unit[o.goal === 1 ? 0 : 1]}` : `${e.progress}/${o.goal}` });
         continue;
@@ -1043,6 +1047,8 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
           renderHand(HUMAN),
           h('div', { class: 'corner right' }, renderBandwidth(HUMAN, true))),
         renderHistory(),
+        objectivePlate(state, OPP, { mine: false, side: 'theirs' }),
+        objectivePlate(state, HUMAN, { mine: !spectate, side: 'mine' }),
         renderDock(responding),
         ui.logOpen ? renderLogDrawer() : null,
         ui.kwOpen ? renderKeywordDrawer() : null,
@@ -1222,6 +1228,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         h('span', { class: 'hero-frame', 'aria-hidden': 'true' }),
         h('div', { class: 'hero-hp', title: 'Health' }, p.hp),
       ),
+      objectivePill(state, pid, { mine: pid === HUMAN && !spectate }),
       h('div', { class: 'hero-info' },
         h('div', { class: 'hero-name' }, p.name),
         titleOf(pid) ? h('div', { class: 'hero-title' }, founderBadge(titleOf(pid))) : null,
@@ -1231,22 +1238,10 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         h('div', { class: 'hero-meta' },
           p.nitro || p.deckId === 'Racing' ? h('span', { class: 'nitro', title: 'Nitro' }, 'Nitro', h('b', null, p.nitro)) : null,
           p.fatigue ? h('span', { title: 'Fatigue' }, 'Fatigue', h('b', null, p.fatigue)) : null,
-          p.objective ? renderObjective(pid) : null,
           p.objection ? h('span', { class: 'objection', 'data-tip': `Rules Lawyer: ${TERMS.Objection}`, 'data-tip-title': 'Objection' }, kwIcon('Objection'), ' Next spell blocked') : null,
           p.hand.length && pid !== HUMAN ? h('span', { title: 'Cards in hand' }, 'Hand', h('b', null, p.hand.length)) : null),
       ),
     );
-  }
-
-  // A player's objective (OBJECTIVES): its name, progress and a fill bar, glowing once one more step wins.
-  function renderObjective(pid) {
-    const def = OBJECTIVES[state.players[pid].objective.id];
-    const n = objectiveProgress(state, pid);
-    const note = def.measure === 'board' ? ` Counted at the start of the turn: ${n} on the board now.` : '';
-    return h('span', {
-      class: `objective${n >= def.goal - 1 ? ' near' : ''}`, style: { '--pct': `${Math.min(100, (n / def.goal) * 100)}%` },
-      'data-tip': def.text + note, 'data-tip-title': def.name, tabindex: '0', 'aria-label': `${def.name}: ${n} of ${def.goal}`,
-    }, kwIcon(def.name), h('em', { class: 'objective-name' }, def.name), h('b', null, `${n}/${def.goal}`));
   }
 
   function renderBandwidth(pid, big) {
@@ -1308,7 +1303,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
           ui.source === card.uid && ui.mode === 'target' ? 'selected' : '',
           !ui.seenHand.has(card.uid) ? 'enter-hand' : '',
         ].join(' ');
-        return zoomable(renderCard(def, {
+        const el = zoomable(renderCard(def, {
           cost: effectiveCost(state, card),
           printed: printedCost(card),
           atk: handAttack(card),
@@ -1325,6 +1320,9 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
             'aria-label': `${def.displayName}${info.ok ? ', playable' : ''}`,
           },
         }), () => [def]);
+        const ribbon = mine && !spectate ? handRibbon(state, pid, card) : null;
+        if (ribbon) { el.append(ribbon); el.classList.add('obj-card'); }
+        return el;
       }));
   }
 
@@ -1360,7 +1358,7 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
         onclick: ui.mode !== 'idle' && (pid !== HUMAN || ui.targets.includes(m.uid)) ? () => clickTarget(m.uid) : null,
         onmouseenter: e => showInspect(defOf(m), m, e.currentTarget),
         onmouseleave: hideInspect,
-      }), () => [defOf(m), m])));
+      }), () => [defOf(m), m]), boardBadge(state, m)));
     }
     return h('div', { class: `board ${pid === HUMAN ? 'mine' : 'theirs'}` }, slots);
   }

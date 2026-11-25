@@ -50,7 +50,7 @@ export default {
 
     // Solitaire: Ultra Combo. Chain cheap cards and attacks into a 10-hit turn.
     S('FIG_W01_UltraMeter', 'Ultra Meter', 0, [fx('StartObjective', 0, 'None', { objective: 'UltraCombo' }), fx('Draw', 1)], EPIC),
-    S('FIG_W02_FrameData', 'Frame Data', 0, [fx('Draw', 1)], RARE),
+    S('FIG_W02_FrameData', 'Frame Data', 1, [fx('Draw', 1)], RARE),
     S('FIG_W03_CancelInto', 'Cancel Into', 1, [fx('Draw', 1), fx('Draw', 1, 'None', { cond: 'CardsPlayed2' })], RARE),
     S('FIG_W04_AssistCall', 'Assist Call', 1, [fx('SummonToken', 1, 'None', { token: 'token_assist' })], RARE),
     M('FIG_W05_ComboArtist', 'Combo Artist', 3, 2, 2, ['Rush', 'Combo'], [fx('SummonToken', 1, 'None', { token: 'token_assist' })], RARE),

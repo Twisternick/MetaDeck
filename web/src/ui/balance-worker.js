@@ -38,7 +38,7 @@ self.onmessage = ({ data: job }) => {
     const cards = log.result();
     const swaps = cards.map(s => s.offered.length - s.kept.length);
     const played = cards.map(s => Object.entries(s.played)); // [[card id, turn first played], ...] per side
-    self.postMessage({ type: 'game', key, result: { a, b, first, mulligan, swaps, cards, winner: state.over ? state.winner : 'draw', turns: state.turn, played, ...lead.result() } });
+    self.postMessage({ type: 'game', key, result: { a, b, first, mulligan, swaps, cards, winner: state.over ? state.winner : 'draw', turns: state.turn, ending: state.ending ?? null, played, ...lead.result() } });
   }
   self.postMessage({ type: 'done', key });
 };

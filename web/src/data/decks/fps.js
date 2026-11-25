@@ -52,7 +52,7 @@ export default {
     S('FPS_W01_PlantTheBomb', 'Plant the Bomb', 3, [fx('StartObjective', 0, 'None', { objective: 'SearchAndDestroy' }), fx('SummonToken', 1, 'None', { token: 'token_bomb' })], EPIC),
     M('FPS_W02_SiteAnchor', 'Site Anchor', 3, 2, 5, ['Guard', 'Fortify'], [], RARE),
     S('FPS_W03_HoldTheSite', 'Hold the Site', 2, [fx('Buff', 0, 'AllFriendlyMonsters', { attack: 0, health: 2 })], QUICK_RARE),
-    S('FPS_W04_TickTock', 'Tick Tock', 2, [fx('Advance', 1, 'None', { objective: 'SearchAndDestroy' }), fx('Draw', 1)], RARE),
+    S('FPS_W04_TickTock', 'Tick Tock', 2, [fx('Buff', 0, 'FriendlyMonster', { attack: 0, health: 3 }), fx('Draw', 1)], RARE),
     M('FPS_W05_BombTechnician', 'Bomb Technician', 5, 3, 5, ['Guard'], [fx('StartObjective', 0, 'None', { objective: 'SearchAndDestroy' }), fx('SummonToken', 1, 'None', { token: 'token_bomb' })], RARE),
   ],
 };
