@@ -6,7 +6,7 @@ import { keywordName } from '../engine/text.js';
 import { h, rectOf } from './dom.js';
 import { renderCard, renderPreview } from './card-view.js';
 import { motionOK, flyTo, sparkle, removeFx, deckEmblem, uiIcon } from './fx.js';
-import { getDeck, CARDS, DECK_SIZE, MAX_COPIES, countCards, deckErrors, starterDecks } from '../data/index.js';
+import { getDeck, CARDS, DECK_SIZE, MAX_COPIES, countCards, deckErrors, starterDecks, leaderCard } from '../data/index.js';
 import { saveCustomDeck, deleteCustomDeck } from './deck-store.js';
 import { profile } from './profile.js';
 import { ownedTotal, missingCards, missingDust, bestFinish } from '../data/economy.js';
@@ -21,7 +21,7 @@ const byCost = (a, b) => a.cost - b.cost || (a.type === b.type ? 0 : a.type === 
 export function deckBuilder(root, { archetype, deck = null, onBack, onPlay }) {
   removeFx();
   const arch = getDeck(archetype);
-  const copy = deck?.starter || deck?.assigned;
+  const copy = deck?.starter || deck?.assigned || deck?.leader;
   const st = {
     id: deck && !copy ? deck.id : null,
     name: deck ? (copy ? `${deck.name} (copy)` : deck.name) : `My ${arch.name} deck`,
@@ -29,7 +29,9 @@ export function deckBuilder(root, { archetype, deck = null, onBack, onPlay }) {
     dirty: !!copy || !!deck?.imported,
     filters: { q: '', type: 'All', cost: 'All' },
   };
-  const pool = arch.cards.map(c => CARDS[c.cardId]).sort(byCost);
+  // The genre's Leader card joins the pool once the player owns it (by buying its Leader deck).
+  const leader = leaderCard(archetype);
+  const pool = [...arch.cards, ...(leader && ownedTotal(profile(), leader.cardId) ? [leader] : [])].map(c => CARDS[c.cardId]).sort(byCost);
   const tiles = new Map(); // cardId -> pool tile element
   let toastTimer = null;
 
@@ -37,6 +39,7 @@ export function deckBuilder(root, { archetype, deck = null, onBack, onPlay }) {
 
   const add = (id, fromEl) => {
     if (st.cards.length >= DECK_SIZE) return flash(`The deck is full (${DECK_SIZE} cards).`);
+    if (CARDS[id].leader && counts().get(id)) return flash('A Leader is one of a kind: one copy per deck.');
     if ((counts().get(id) ?? 0) >= MAX_COPIES) return flash(`At most ${MAX_COPIES} copies of a card.`);
     const have = ownedTotal(profile(), id);
     if ((counts().get(id) ?? 0) >= have) return flash(have ? `You own ${have} ${have === 1 ? 'copy' : 'copies'}. Craft more in the Collection.` : 'You don’t own this card yet. Craft it in the Collection.');

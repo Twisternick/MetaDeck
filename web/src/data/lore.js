@@ -695,7 +695,18 @@ export const FLAVOR = {
   CCG_W03_StackBuilder: 'Builds the foundation one card at a time and guards it with the rest.',
   CCG_W04_Patience: 'The old name for Solitaire, and the only rule that matters in it.',
   CCG_W05_KingOfTheStack: 'Sits at the top of the pile and waits for the Ace to climb up.',
-  CCG_M26_OPCard: 'Printed with every keyword in the game. The balance team is still in the meeting.',
+
+  // Leaders: each genre's hero, in person (data/leaders.js)
+  RPG_L01_AldrenVale: 'Everyone in. No one left behind. — Sir Aldren Vale',
+  FPS_L01_ColeMercer: 'Wounded, then finished. That\'s the job. — Sgt. Cole Mercer',
+  HOR_L01_TheTenant: 'The house always wins. I should know. I used to be a house. — The Tenant',
+  PLA_L01_KipLightfoot: 'That doesn\'t count. I wasn\'t ready. — Kip Lightfoot',
+  RAC_L01_RheaCastell: 'Brakes are for people with somewhere to be later. — Rhea Castell',
+  FIG_L01_RookAkagi: 'Come on, Castell. Race me to the punch. — Rook Akagi',
+  SPO_L01_MarcusHale: 'The Glow is watching. Let\'s give them a show. — Marcus Hale',
+  STR_L01_IvoKestrel: 'Step one: win this game. — Marshal Ivo Kestrel',
+  CTY_L01_BramHollis: 'Everyone pays. Everyone. — Governor Bram Hollis',
+  CCG_L01_VesperAce: 'Wild cards are just cards that haven\'t picked a side yet. — Vesper Ace',
 
   // Tokens
   token_citizen: 'One of the many people of Crossroads. Pays taxes, cheers at games.',

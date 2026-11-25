@@ -1,7 +1,7 @@
 // Every artwork slot in the game and the image-generator prompt for it. Shared by the art tool
 // (tools/art.mjs) and the tests, so it only imports plain data modules.
 
-import { DECKS } from '../../src/data/index.js';
+import { DECKS, leaderCard, createdCards } from '../../src/data/index.js';
 import { TOKENS } from '../../src/data/tokens.js';
 import { rulesText } from '../../src/engine/text.js';
 import { REDO, REDO_REASONS, REDO_THEMES } from './redo.js';
@@ -301,6 +301,7 @@ const KEYWORD_POSE = {
   Structure: 'a building or structure, not a creature',
   Inspire: 'rallying allies behind it',
   Headshot: 'aiming with deadly precision',
+  Leader: 'in a heroic champion pose',
 };
 
 // Card names that steer image generators toward a famous character. The note replaces the name's literal
@@ -421,6 +422,17 @@ const LOOKS = {
 // For cards whose flavor line (data/lore.js) describes a moment worth drawing: that moment, as a scene. Cards
 // without one still get their flavor line as a hint. Keep each scene in step with the card's SUBJECT_NOTE.
 const STORY_SCENE = {
+  // Leader cards: the hero of the genre's portrait (heroes/<deck>) in full action, the same person, face and outfit.
+  RPG_L01_AldrenVale: `${LOOKS.aldren}, sword raised at the head of a party of young adventurers charging into a dungeon behind him, gold light streaming from his blade.`,
+  FPS_L01_ColeMercer: `${LOOKS.mercer}, crouched on a rain-slick rooftop under a sweeping tower searchlight, rifle shouldered, a squad's tracer fire lighting the ruins below.`,
+  HOR_L01_TheTenant: `${LOOKS.tenant}, rising from a flooded basement stairwell, faded ghostly figures of forgotten heroes climbing up the steps behind him.`,
+  PLA_L01_KipLightfoot: `${LOOKS.kip}, mid-leap between two floating sky islands with three glowing stars circling above his head, a long drop of clouds below.`,
+  RAC_L01_RheaCastell: `${LOOKS.rhea}, leaning out of the cockpit of a red-and-white race car as it drifts through a floodlit corner, sparks and tyre smoke behind.`,
+  FIG_L01_RookAkagi: `${LOOKS.rook}, landing a rising uppercut in a neon-lit tournament ring, a burst of orange energy at his fist and a crowd behind the ropes.`,
+  SPO_L01_MarcusHale: `${LOOKS.marcus}, holding a gold trophy cup high in a roaring floodlit stadium, his teammates rushing in around him.`,
+  STR_L01_IvoKestrel: `${LOOKS.kestrel}, standing over a vast candlelit war map covered in little flags, one hand planting a new flag, soldiers marching on the wall-map behind.`,
+  CTY_L01_BramHollis: `${LOOKS.hollis}, on a balcony above a busy crossroads city at dusk, a ledger under one arm, crowds of tiny citizens filling the streets below.`,
+  CCG_L01_VesperAce: `${LOOKS.vesper}, dealing cards across a green felt table, one glowing gold card half-slipped out of her sleeve.`,
   RPG_M20_ShadowThief: 'The stolen prize is a single glowing playing card with an ornate gold back, held up between two fingers as if just slipped from someone\'s sleeve.',
   RPG_M14_LegendaryHero: `${LOOKS.aldren}, walking alone down an endless road at dusk, an unrolled quest scroll in his hand that is completely blank.`,
   RPG_M12_GuardianGolem: 'A huge stone golem standing at a castle gate, so long unmoved that moss covers its shoulders, vines climb its legs and birds nest on its head.',
@@ -589,7 +601,7 @@ export function allSlots() {
       prompt('hero', `Subject: the champion of the ${words(deck.name)} faction. Portrait, head and shoulders, looking at the camera.`, style,
         redoNote(`heroes/${deck.id}`, style)),
       'Match screen avatar');
-    for (const card of deck.cards) {
+    for (const card of [...deck.cards, ...[leaderCard(deck.id)].filter(Boolean), ...createdCards(deck.id)]) {
       const rules = rulesText(card).replace(/\n/g, ' ');
       add('card', `cards/${card.cardId}`, deck.id, card.displayName,
         prompt('card', cardSubject(card, deck), style,
@@ -781,6 +793,7 @@ const KEYWORD_ICON = {
   Overtake: ['a chequered racing flag whipping forward', 'economy'],
   Slipstream: ['three swept curved wind streaks', 'bonus'],
   Inspire: ['a raised war horn with sound rings coming out of it', 'bonus'],
+  Leader: ['a small gold crown resting on a playing card', 'bonus'],
 };
 // [what to draw, kind] per rules term (src/engine/constants.js TERMS).
 const TERM_ICON = {

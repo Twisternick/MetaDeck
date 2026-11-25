@@ -112,10 +112,10 @@ test('the AI mulligans for a curve, and keeps everything on easy', () => {
   assert.deepEqual(chooseAction(s, { difficulty: 'easy' }), { type: 'mulligan', uids: [] });
 });
 
-test('every deck has 45 unique, valid cards: 40, plus 5 for its objective (Card Game 46, with OP Card)', () => {
+test('every deck has 45 unique, valid cards: 40, plus 5 for its objective', () => {
   assert.equal(DECKS.length, 10);
   for (const deck of DECKS) {
-    const size = deck.id === 'CardGame' ? 46 : 45;
+    const size = 45;
     assert.equal(deck.cards.length, size, deck.id);
     assert.equal(new Set(deck.cards.map(c => c.cardId)).size, size, deck.id);
     for (const c of deck.cards) {
@@ -432,9 +432,9 @@ test('conditional attack bonuses are reported by keyword', () => {
   assert.ok(s.events.some(e => e.type === 'keyword' && e.keyword === 'Momentum' && e.text === '+1 ATK'));
 });
 
-test('OP Card has every keyword but Structure, and they all work at once', () => {
+test('OP Card has every keyword but Structure and Leader, and they all work at once', () => {
   const op = CARDS.CCG_M26_OPCard;
-  assert.deepEqual(new Set(op.keywords), new Set(Object.keys(KEYWORDS).filter(k => k !== 'Structure')), 'a new keyword goes on OP Card too');
+  assert.deepEqual(new Set(op.keywords), new Set(Object.keys(KEYWORDS).filter(k => k !== 'Structure' && k !== 'Leader')), 'a new keyword goes on OP Card too');
   const s = setup();
   const victim = placeMonster(s, 1, 'CCG_M03_MonsterCard');
   const deckBefore = s.players[0].deck.length;
@@ -451,4 +451,28 @@ test('OP Card has every keyword but Structure, and they all work at once', () =>
   ok(applyAction(s, { type: 'attack', uid: m.uid, target: 'P1' })); // Rush
   assert.ok(!hasKeyword(m, 'Stealth'), 'attacking reveals it');
   assert.equal(effectiveCost(s, giveCard(s, 1, 'CCG_S08_Topdeck')), CARDS.CCG_S08_Topdeck.cost + 1, 'Tax');
+});
+
+test('Drones fire once at the end of your turn, after a turn on the board, and feed Drone synergies', () => {
+  const s = setup();
+  const target = placeMonster(s, 1, 'CCG_M03_MonsterCard'); // 2/3
+  const fresh = placeMonster(s, 0, 'token_drone');
+  ok(applyAction(s, { type: 'end' }));
+  assert.equal(target.damage, 0, 'a Drone that just arrived does not fire');
+  ok(applyAction(s, { type: 'end' }));
+  ready(placeMonster(s, 0, 'token_drone'));
+  ready(fresh);
+  ok(applyAction(s, { type: 'end' }));
+  assert.equal(target.damage, 1, 'two Drones still fire once');
+  assert.ok(s.events.some(e => e.type === 'keyword' && e.keyword === 'Drone'));
+
+  // Lock On hits harder and Sniper Operative gets Rush while you control a Drone.
+  ok(applyAction(s, { type: 'end' }));
+  for (const p of s.players) { p.maxBw = 10; p.bw = 10; }
+  const victim = placeMonster(s, 1, 'FPS_M16_ShieldBearerUnit'); // 3/6
+  ok(applyAction(s, { type: 'play', uid: giveCard(s, 0, 'FPS_S11_LockOn').uid, target: victim.uid }));
+  assert.equal(victim.damage, 2);
+  ok(applyAction(s, { type: 'play', uid: giveCard(s, 0, 'FPS_M10_SniperOperative').uid }));
+  const sniper = s.players[0].board.find(m => m?.id === 'FPS_M10_SniperOperative');
+  assert.ok(hasKeyword(sniper, 'Rush'));
 });

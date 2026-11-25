@@ -9,7 +9,7 @@
 
 import {
   legalActions, applyAction, cloneState, decisionPlayer, monsters, getAttack, getHealth,
-  hasKeyword, defOf, effectiveCost, handAttack, objectiveProgress, attackInfo,
+  hasKeyword, defOf, effectiveCost, handAttack, objectiveProgress, attackInfo, isLeader,
 } from './game.js';
 import { PAUPER_MAX_COST, OBJECTIVES, LEVEL_UP_XP } from './constants.js';
 
@@ -17,7 +17,7 @@ import { PAUPER_MAX_COST, OBJECTIVES, LEVEL_UP_XP } from './constants.js';
 // This is what makes the AI cycle card-neutral spells (Draw 1, Copy Card) instead of passing.
 const MANA_USE_BONUS = 0.35;
 
-const KEYWORD_VALUE = {
+export const KEYWORD_VALUE = {
   Guard: 1, Stealth: 1, FirstStrike: 1, Counter: 0.5, PoweredUp: 1.5, Checkpoint: 2, Fortify: 1.5,
   Inspire: 1.5, Haunt: 1, Devour: 1, Suppression: 1, Headshot: 1.5, Generate: 1.5, Tax: 1,
   Topdeck: 1.5, XP: 0.5, DoubleJump: 0.5, Overtake: 0.5,
@@ -249,7 +249,7 @@ export function chooseAction(state, { difficulty = 'normal' } = {}) {
 // The opening mulligan: send back what can't be played in the first few turns, the way a player hunts
 // for a curve. Aggro keeps cards costing up to 2, everyone else up to 3, and of the dearest of those
 // only one, unless the hand already has something cheaper to play first. A card that starts an objective
-// is always kept. (Easy keeps whatever it's dealt.)
+// is always kept, and a Leader can't be sent back. (Easy keeps whatever it's dealt.)
 export function chooseMulligan(state, pid) {
   const hand = state.players[pid].hand;
   const cost = c => effectiveCost(state, c);
@@ -257,7 +257,7 @@ export function chooseMulligan(state, pid) {
   const hasEarly = hand.some(c => cost(c) < keepUpTo);
   let threes = 0;
   return hand.filter(c => {
-    if (defOf(c).effects.some(e => e.effectType === 'StartObjective')) return false;
+    if (isLeader(c) || defOf(c).effects.some(e => e.effectType === 'StartObjective')) return false;
     if (cost(c) < keepUpTo) return false;
     if (cost(c) === keepUpTo && (hasEarly || threes++ === 0)) return false;
     return true;

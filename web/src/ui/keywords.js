@@ -22,7 +22,7 @@ export const KW_META = {
   Stealth: { kind: 'defense', hint: "Can't be hit until it attacks" },
   Suppression: { kind: 'combat', hint: "What it damages can't attack next turn" },
   Headshot: { kind: 'combat', hint: 'Kills a damaged monster outright' },
-  Drone: { kind: 'passive', hint: 'Just a tag — no rules' },
+  Drone: { kind: 'trigger', hint: 'Turn end: Drones hit a random enemy for 1 (from their 2nd turn)' },
   Fear: { kind: 'combat', hint: 'Target gets -1 ATK before the fight' },
   Haunt: { kind: 'trigger', hint: 'Death: 2 damage to a random enemy' },
   Devour: { kind: 'trigger', hint: 'Grows +1/+1 after a kill' },
@@ -45,6 +45,7 @@ export const KW_META = {
   Overtake: { kind: 'economy', hint: '+1 Nitro after it attacks' },
   Slipstream: { kind: 'bonus', hint: '+1 ATK while you hold Nitro' },
   Inspire: { kind: 'bonus', hint: 'Your other monsters +1 ATK' },
+  Leader: { kind: 'bonus', hint: 'Always in your opening hand' },
 };
 
 export const TERM_META = {

@@ -26,7 +26,7 @@ export const KEYWORDS = {
   Stealth: { name: 'Stealth', text: "Can't be attacked or targeted by enemy effects until it attacks." },
   Suppression: { name: 'Suppression', text: "Monsters damaged by this can't attack on their next turn." },
   Headshot: { name: 'Headshot', text: 'Attacking a damaged monster destroys it outright, with no retaliation.' },
-  Drone: { name: 'Drone', text: 'A drone unit. (No rules of its own.)' },
+  Drone: { name: 'Drone', text: 'At the end of your turn, if a Drone of yours was already on the board when the turn began, your Drones deal 1 damage to a random enemy monster (once, however many you have).' },
   Fear: { name: 'Fear', text: 'When this attacks a monster, that monster gets -1 ATK this turn first.' },
   Haunt: { name: 'Haunt', text: 'When this dies, deal 2 damage to a random enemy monster.' },
   Devour: { name: 'Devour', text: 'After this kills a monster by attacking, it gains +1/+1.' },
@@ -49,6 +49,7 @@ export const KEYWORDS = {
   Overtake: { name: 'Overtake', text: 'After this attacks and survives, gain 1 Nitro.' },
   Slipstream: { name: 'Slipstream', text: 'Has +1 ATK while you have any Nitro.' },
   Inspire: { name: 'Inspire', text: 'Your other monsters have +1 ATK.' },
+  Leader: { name: 'Leader', text: 'A genre’s hero, from its Leader deck. Always in your opening hand, and stays there through the mulligan. One per deck.' },
 };
 
 // Terms that appear in rules text and deserve a tooltip.
@@ -133,8 +134,9 @@ export const OBJECTIVES = {
 };
 for (const o of Object.values(OBJECTIVES)) TERMS[o.name] = o.text;
 
-// Keywords that only do something as the monster is played; Errata Week never picks these.
-export const ON_PLAY_KEYWORDS = new Set(['Populate', 'JudgeCall', 'Copy']);
+// Keywords that only do something as the monster is played (or, for Leader, before the match starts);
+// Errata Week never picks these.
+export const ON_PLAY_KEYWORDS = new Set(['Populate', 'JudgeCall', 'Copy', 'Leader']);
 
 export const TRIGGERS = ['play', 'death', 'turnStart', 'turnEnd', 'draw', 'allyDeath'];
 

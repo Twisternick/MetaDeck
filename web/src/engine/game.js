@@ -57,6 +57,12 @@ export function createGame({ decks, names = ['Player 1', 'Player 2'], deckIds = 
       p.deck.splice(p.deck.indexOf(first), 1);
       p.deck.push(first);
     }
+    // So does its Leader.
+    const leader = p.deck.find(c => isLeader(c));
+    if (leader) {
+      p.deck.splice(p.deck.indexOf(leader), 1);
+      p.deck.push(leader);
+    }
   }
 
   const first = state.players[firstPlayer];
@@ -75,6 +81,8 @@ function newCard(state, id, owner) {
 }
 
 export const defOf = card => CARDS[card.id];
+// A genre hero's card (data/leaders.js): it opens in its owner's hand and can't be mulliganed away.
+export const isLeader = card => !!CARDS[card.id].leader;
 const P = (state, pid) => state.players[pid];
 const opp = pid => 1 - pid;
 
@@ -217,7 +225,7 @@ export function errataWeekKeyword(state, pid) {
   const counts = new Map();
   for (const m of monsters(state, opp(pid))) {
     if (!alive(m)) continue;
-    for (const k of m.kw) if (!ON_PLAY_KEYWORDS.has(k) && k !== 'Drone') counts.set(k, (counts.get(k) ?? 0) + 1);
+    for (const k of m.kw) if (!ON_PLAY_KEYWORDS.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   let best = null;
   for (const [k, n] of counts) if (!best || n > counts.get(best)) best = k;
@@ -291,6 +299,7 @@ function checkCondition(state, pid, cond) {
     case 'FriendlyAttackedThisTurn': return p.attacksThisTurn >= 1;
     case 'ControlsDistrict': return controls(state, pid, 'District');
     case 'ControlsStructure': return controls(state, pid, 'Structure');
+    case 'ControlsDrone': return controls(state, pid, 'Drone');
     case 'FriendlyBoardAtLeast3': return monsters(state, pid).length >= 3;
     case 'HealthLessThanOpponent': return p.hp < P(state, opp(pid)).hp;
     default: throw new Error(`Unknown condition: ${cond}`);
@@ -468,6 +477,7 @@ function doMulligan(state, action) {
   if (new Set(uids).size !== uids.length) return fail('Choose each card once.');
   const out = uids.map(uid => p.hand.find(c => c.uid === uid));
   if (out.some(c => !c)) return fail('That card is not in your opening hand.');
+  if (out.some(isLeader)) return fail('Your Leader stays in your opening hand.');
   const back = [];
   p.hand = p.hand.map(c => {
     if (!out.includes(c) || !p.deck.length) return c;
@@ -688,6 +698,7 @@ function doEndTurn(state) {
   const ap = state.active;
   log(state, `${says(P(state, ap), 'end your', 'ends their')} turn.`);
   runTriggers(state, ap, 'turnEnd');
+  droneFire(state, ap);
   cleanup(state);
   if (state.over) return OK;
 
@@ -849,6 +860,17 @@ function damageMonster(state, src, m, amount) {
     suppress(state, m);
   }
   return amount;
+}
+
+// Drone: at the end of its owner's turn, the player's Drones fire together, once however many there are: 1 damage
+// to a random enemy monster, marking it for Headshot. Drones that died earlier in the turn, or were Silenced,
+// don't count. (One shot per Drone made every Drone deck too strong: see BALANCE.md.)
+function droneFire(state, pid) {
+  const drone = monsters(state, pid).find(m => alive(m) && hasKeyword(m, 'Drone') && m.summonedTurn < state.turn);
+  const target = drone && pick(state, monsters(state, opp(pid)).filter(alive));
+  if (!target) return;
+  keywordEvent(state, 'Drone', target, 'Spotted');
+  damageMonster(state, drone, target, 1);
 }
 
 function damagePlayer(state, pid, amount) {
@@ -1108,6 +1130,21 @@ function applyEffect(state, src, e, targets) {
     case 'ReturnFromGraveyardToHand': {
       const card = p.grave.pop();
       if (card) addToHand(state, pid, card, 'returned');
+      break;
+    }
+    case 'Respawn': {
+      // A death trigger: the card itself goes from the graveyard back to its owner's hand.
+      const at = p.grave.findIndex(c => c.uid === src.uid);
+      if (at < 0) break;
+      const [card] = p.grave.splice(at, 1);
+      if (addToHand(state, pid, card, 'returned')) log(state, `${defOf(card).displayName} respawns in ${p.name === 'You' ? 'your' : `${p.name}'s`} hand.`);
+      break;
+    }
+    case 'AddCard': {
+      // A new copy of e.card, `n` cheaper than printed while it's in hand.
+      if (!addToHand(state, pid, newCard(state, e.card, pid), 'created')) break;
+      if (n) p.hand[p.hand.length - 1].cost = Math.max(0, CARDS[e.card].cost - n);
+      log(state, `${says(p, 'add', 'adds')} ${CARDS[e.card].displayName} to ${p.name === 'You' ? 'your' : 'their'} hand.`);
       break;
     }
     case 'DiscardRandom':

@@ -1,10 +1,13 @@
 // Balance simulator: AI-vs-AI round robin between every pair of decks (mirrors excluded).
 //
-//   node tools/simulate.mjs [--games 20] [--deck FPS] [--seed 1] [--variants] [--cards] [--no-styles] [--json out.json]
+//   node tools/simulate.mjs [--games 20] [--deck FPS] [--seed 1] [--variants] [--leaders] [--cards] [--no-styles] [--json out.json]
 //
 // By default the decks are the ten archetype pools. --variants plays every starter variant instead: each one
 // against the other themes' variants and against its own theme's other variants. Win rates then count only
 // games against other themes, and a second grid shows each theme's variants against each other.
+// --leaders plays each Leader deck (data/leaders.js) against every starter variant, its own genre's included, and
+// against every other Leader deck, and reports its win rate against the starters (tuned to 60% or more), its worst
+// matchups and, apart, its record against the other Leader decks.
 // --games is per pairing, split evenly so each deck goes first half the time.
 // Prints each deck's overall win rate, the full matchup grid, first-player win rate and game length.
 // --cards adds each card's "win rate when played" against its deck's win rate from the same turn and lead (see
@@ -25,19 +28,24 @@ if (isMainThread) await main();
 else await work();
 
 async function main() {
-  const { DECKS, deckList, starterDecks } = await import('../src/data/index.js');
+  const { DECKS, deckList, starterDecks, leaderDeck } = await import('../src/data/index.js');
   const games = Number(args.games ?? 20);
   const baseSeed = Number(args.seed ?? 1);
+  const leaders = 'leaders' in args;
   // Each deck: { key, arch, name, cards }. Keys are the archetype id, or 'FPS:starter:0' for a variant.
-  const decks = 'variants' in args
-    ? DECKS.flatMap(d => starterDecks(d.id).map(s => ({ key: s.key, arch: d.id, name: s.name, cards: s.cards })))
-    : DECKS.map(d => ({ key: d.id, arch: d.id, name: d.id, cards: deckList(d.id) }));
+  const variant = s => ({ key: s.key, arch: s.archetype, name: s.name, cards: s.cards, leader: !!s.leader });
+  const decks = leaders
+    ? [...DECKS.map(d => variant(leaderDeck(d.id))), ...DECKS.flatMap(d => starterDecks(d.id).map(variant))]
+    : 'variants' in args
+      ? DECKS.flatMap(d => starterDecks(d.id).map(variant))
+      : DECKS.map(d => ({ key: d.id, arch: d.id, name: d.id, cards: deckList(d.id) }));
   const ids = decks.map(d => d.key);
   const byKey = Object.fromEntries(decks.map(d => [d.key, d]));
   const jobs = [];
   for (let i = 0; i < ids.length; i++) {
     for (let j = i + 1; j < ids.length; j++) {
       if (args.deck && decks[i].arch !== args.deck && decks[j].arch !== args.deck) continue;
+      if (leaders && !decks[i].leader && !decks[j].leader) continue; // every game has a Leader deck in it
       for (let g = 0; g < games; g++) jobs.push({ a: ids[i], b: ids[j], aArch: decks[i].arch, bArch: decks[j].arch, aCards: decks[i].cards, bCards: decks[j].cards, first: g % 2, seed: baseSeed * 100003 + jobs.length, noStyles: 'no-styles' in args });
     }
   }
@@ -51,6 +59,11 @@ async function main() {
     w.on('error', reject);
   })))).flat();
 
+  if (leaders) {
+    leaderReport(ids, byKey, results, (Date.now() - started) / 1000);
+    if ('cards' in args) await cardReport(results, byKey);
+    return;
+  }
   report(ids, byKey, results, (Date.now() - started) / 1000);
   styleReport(results);
   await winReport(ids, byKey, results);
@@ -142,6 +155,35 @@ function report(ids, byKey, results, seconds) {
       console.log(byKey[r].name.slice(0, 19).padEnd(20) + vs.map(c => (r === c ? '      ·' : grid[r][c] ? pct(...grid[r][c]).padStart(7) : '      -')).join('') + `   ${pct(wins[r], played[r])}`);
     }
   }
+}
+
+// --leaders: each Leader deck's win rate against all the starters (the 60% target), going first and second, its
+// three worst starter matchups, and apart from those its record against the other Leader decks.
+function leaderReport(ids, byKey, results, seconds) {
+  const tally = {}; // leader key -> { w, n, first: [w, n], second: [w, n], leaders: [w, n], vs: { starter key: [w, n] } }
+  for (const r of results) {
+    for (const side of [0, 1]) {
+      const me = side ? r.b : r.a, them = side ? r.a : r.b;
+      if (!byKey[me].leader) continue;
+      const t = (tally[me] ??= { w: 0, n: 0, first: [0, 0], second: [0, 0], leaders: [0, 0], vs: {} });
+      const won = r.winner === side ? 1 : r.winner === 'draw' ? 0.5 : 0;
+      if (byKey[them].leader) { t.leaders[0] += won; t.leaders[1]++; continue; }
+      const order = r.first === side ? t.first : t.second;
+      const vs = (t.vs[them] ??= [0, 0]);
+      t.w += won; t.n++; order[0] += won; order[1]++; vs[0] += won; vs[1]++;
+    }
+  }
+  const pct = ([w, n]) => `${n ? Math.round((100 * w) / n) : 0}%`;
+  const starters = ids.filter(id => !byKey[id].leader).length, leaders = ids.length - starters;
+  console.log(`\n${results.length} games in ${seconds.toFixed(1)}s · each Leader deck against all ${starters} starters and the other ${leaders - 1} Leader decks\n`);
+  console.log(`${'Leader deck'.padEnd(34)}${'win'.padStart(5)}${'1st'.padStart(6)}${'2nd'.padStart(6)}${'vs Leaders'.padStart(12)}   worst matchups`);
+  for (const [id, t] of Object.entries(tally).sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n)) {
+    const worst = Object.entries(t.vs).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).slice(0, 3)
+      .map(([k, v]) => `${byKey[k].name} ${pct(v)}`).join(', ');
+    const rate = t.w / t.n;
+    console.log(`${`${byKey[id].name} (${byKey[id].arch})`.padEnd(34)}${pct([t.w, t.n]).padStart(5)}${pct(t.first).padStart(6)}${pct(t.second).padStart(6)}${pct(t.leaders).padStart(12)}   ${worst}${rate < 0.6 ? '   ← under 60%' : ''}`);
+  }
+  console.log('\nwin, 1st and 2nd count the games against the starters (target 60%+); vs Leaders is apart.');
 }
 
 // Whether the AI plays each style as designed (engine/ai.js STYLE_WEIGHTS): how many of its attacks go at the

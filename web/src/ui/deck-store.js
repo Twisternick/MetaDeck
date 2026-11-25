@@ -2,7 +2,7 @@
 // kept in localStorage as { id, archetype, name, cards }. Keys are 'RPG:starter:0' or 'custom:<id>'.
 
 import { storage } from './dom.js';
-import { getDeck, starterDecks, deckErrors } from '../data/index.js';
+import { getDeck, starterDecks, leaderDeck, deckErrors } from '../data/index.js';
 import { profile, signedIn } from './profile.js';
 
 const KEY = 'metadeck.customDecks';
@@ -31,10 +31,12 @@ export function deleteCustomDeck(id) {
 export const isPlayable = deck => deckErrors(deck.archetype, deck.cards).length === 0;
 
 // Assigned decks follow the authenticated profile and never enter the browser's shared deck storage.
+// The Leader deck ('RPG:leader') follows the starters; it's listed locked until it's bought.
 export const decksFor = archetype => {
   const assigned = signedIn() ? (profile().assignedDecks ?? []) : [];
   return [
     ...starterDecks(archetype),
+    ...[leaderDeck(archetype)].filter(Boolean),
     ...assigned.filter(d => d.archetype === archetype && isPlayable(d))
       .map(d => ({ ...d, key: `assigned:${d.id}`, assigned: true })),
     ...customDecks().filter(d => d.archetype === archetype),

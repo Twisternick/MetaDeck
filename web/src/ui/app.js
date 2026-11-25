@@ -1,6 +1,6 @@
 // App shell: main menu (deck picker), card gallery, rules, and the match screen.
 
-import { h, storage } from './dom.js';
+import { h, storage, rectOf } from './dom.js';
 import { renderCard, renderPreview, glossaryFor } from './card-view.js';
 import { startMatch } from './match.js';
 import { deckBuilder } from './deck-builder.js';
@@ -29,8 +29,8 @@ import { HEROES } from '../data/lore.js';
 import { shop } from './shop.js';
 import { season } from './season.js';
 import { rewardsPanel, toast } from './packs.js';
-import { missingCards, missingDust, archInfo, archLevel, starterUnlockLevel, bestFinish } from '../data/economy.js';
-import { installTilt, installRipples, installTooltips, installCardFit, installSettle, installGrain, artSlot, deckArtUrls, heroArtUrls, logoUrls, screenShake, deckEmblem, removeFx, currency, countUp, motionOK, uiIcon } from './fx.js';
+import { missingCards, missingDust, archInfo, archLevel, starterUnlockLevel, bestFinish, ownsLeader, leaderUnlocked, LEADER_LEVEL, LEADER_DUST } from '../data/economy.js';
+import { installTilt, installRipples, installTooltips, installCardFit, installSettle, installGrain, artSlot, deckArtUrls, heroArtUrls, logoUrls, screenShake, deckEmblem, removeFx, currency, countUp, motionOK, uiIcon, sparkle, confetti } from './fx.js';
 import { DECKS, CARDS, DECK_SIZE, getDeck } from '../data/index.js';
 import { KEYWORDS, TERMS, START_HP, BOARD_SLOTS, MAX_HAND, OPENING_HAND } from '../engine/constants.js';
 import { describeTip, glossaryList, kwName, KW_META, KIND_COLORS } from './keywords.js';
@@ -225,9 +225,74 @@ function menu() {
     });
   };
 
+  // Buy the genre's Leader deck: every card of it the player is missing, and the Leader card itself.
+  const buyLeader = (deck, el) => {
+    const hero = HEROES[deck.archetype];
+    if (!confirm(`Unlock ${deck.name}, ${hero.name}’s deck, for ${LEADER_DUST.toLocaleString()} Dust?`)) return;
+    act('buyLeaderDeck', { deck: deck.archetype }).then(r => {
+      if (!r.ok) return toast(r.reason, 'bad');
+      if (motionOK()) {
+        sparkle(rectOf(el), getDeck(deck.archetype).color, 36);
+        confetti(['#ffc53d', getDeck(deck.archetype).color, '#ffffff']);
+      }
+      toast(`${hero.name} joins you. ${deck.name} is ready to play.`);
+      prefs.lists[prefs.myDeck] = deck.key;
+      savePrefs();
+      render(false);
+    });
+  };
+
+  // The Leader deck's tile: the hero's portrait behind it, locked until the genre reaches LEADER_LEVEL, then
+  // up for sale, then playable.
+  const leaderTile = (deck, i, selected) => {
+    const p = profile();
+    const arch = getDeck(deck.archetype);
+    const hero = HEROES[deck.archetype];
+    const owns = ownsLeader(p, deck.archetype);
+    const open = leaderUnlocked(p, deck.archetype);
+    const missing = owns ? missingCards(p, deck.cards) : [];
+    const ready = owns && !missing.length;
+    const level = archLevel(archInfo(p, deck.archetype).xp);
+    const select = () => {
+      if (!ready) return;
+      prefs.lists[prefs.myDeck] = deck.key;
+      savePrefs();
+      render(false);
+    };
+    const kind = ready ? 'Leader deck'
+      : owns ? `Missing ${missing.reduce((s, m) => s + m.need, 0)} cards`
+      : open ? 'Leader deck · Unlocked'
+      : [uiIcon('lock', 'Locked'), ` Leader deck · Level ${LEADER_LEVEL}`];
+    const short = p.dust < LEADER_DUST;
+    return h('div', {
+      class: `list-tile leader-tile${selected ? ' selected' : ''}${ready ? '' : ' locked'}${open ? ' open' : ''}${i ? ' rise' : ''}`, style: { '--i': i },
+      role: 'button', tabindex: '0', 'aria-pressed': selected ? 'true' : 'false', onclick: select,
+      onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(); } },
+    },
+      artSlot('leader-hero', heroArtUrls(deck.archetype), deckEmblem(arch), { alt: hero.name }),
+      h('span', { class: 'list-kind' }, kind),
+      h('span', { class: 'list-name' }, deck.name),
+      h('span', { class: 'leader-who' }, `${hero.name}, ${hero.title}`),
+      h('span', { class: 'list-blurb' }, deck.blurb),
+      !open ? h('span', { class: 'list-unlock' },
+        h('span', { class: 'leader-meter', style: { '--fill': Math.min(1, level / LEADER_LEVEL) }, 'aria-hidden': 'true' }),
+        `Level ${level} of ${LEADER_LEVEL} with ${arch.name}. At level ${LEADER_LEVEL} you can unlock it for ${LEADER_DUST.toLocaleString()} Dust.`) : null,
+      h('span', { class: 'list-buttons' },
+        open && !owns ? h('button', {
+          class: 'btn primary small leader-buy', disabled: short || null, title: short ? `You have ${p.dust.toLocaleString()} Dust` : null,
+          onclick: e => { e.stopPropagation(); buyLeader(deck, e.currentTarget); },
+        }, 'Unlock ', currency('dust'), ` ${LEADER_DUST.toLocaleString()}`) : null,
+        owns && missing.length ? h('button', {
+          class: 'btn primary small', disabled: p.dust < missingDust(p, deck.cards) || null,
+          onclick: e => { e.stopPropagation(); craftMissing(deck); },
+        }, 'Craft ', currency('dust'), ` ${missingDust(p, deck.cards)}`) : null,
+        owns ? h('button', { class: 'btn ghost small list-edit', onclick: e => { e.stopPropagation(); build(deck); } }, 'Copy & edit') : null));
+  };
+
   // One deck list: a starter or a custom deck. Unfinished custom decks open in the builder instead, and
   // lists with cards the player doesn't own yet say how to get them.
   const listTile = (deck, i, selected) => {
+    if (deck.leader) return leaderTile(deck, i, selected);
     const playable = isPlayable(deck);
     const missing = playable ? missingCards(profile(), deck.cards) : [];
     const locked = missing.length > 0;

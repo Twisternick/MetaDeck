@@ -1005,3 +1005,46 @@ Playing the Solitaire lists for their objective, a person could win far earlier 
 Tried and dropped: Ultra Combo at 10 hits (it won through the combo in only 18% of its wins); Ultra Meter at 1 mana; Hero's Journey at Level 5 (25%) or with one Gain XP; World Conquest with a 5-monster hold (19%); Solitaire to 7 (36%); Assist Call at 2 mana. Each made its deck weaker without making it slower.
 
 **Result** (every starter against every other, 40 games per pairing): every list wins 39% to 60%, and the play styles stay level (Solitaire 49%). The Balance lab and `npm run simulate` now report **How decks win**: each deck's share of wins by HP and by objective, and the median and fastest-10% win turn. An objective win before turn 11 in one game in ten is flagged as fast, which is faster than an aggro deck's fastest tenth of wins. Still flagged: Grand Conquest and Coin Hunt (fastest tenth by turn 10–11), and Hero's Journey and Infinite Combo (by turn 9). Those last two are also the weakest Solitaire lists (39% and 46%): they win fast when left alone, and lose when the enemy answers them.
+
+## Leader decks
+
+Each genre has a Leader deck (`src/data/leaders.js`): its strongest list plus its hero as a card. It unlocks at genre level 10 and costs 25,500 Dust, 2.5× the dearest starter (Pit Crew, 10,120 Dust to craft from a new account); `LEADER_DUST` is computed from the starters, so it stays at least 2.5× if they change. The hero card has the new **Leader** keyword: one copy per deck, always in the opening hand, can't be mulliganed. Leader cards never come from packs or reward rolls and can't be crafted or disenchanted.
+
+| Leader | Card | Deck (built on) |
+|---|---|---|
+| Sir Aldren Vale | 5 · 4/6 Guard, Battle Training · Play: your other monsters get 2 XP. Turn end: your monsters get 1 XP. | The Lionheart’s Party (Adventuring Party) |
+| Sgt. Cole Mercer | 6 · 4/5 Headshot, Checkpoint · Turn start: 1 damage to all enemy monsters. | Static’s Squad (Blitz Squad) |
+| The Tenant | 6 · 5/7 Fear, Haunt · Turn end: Revive your most recently destroyed monster. | The Basement (Restless Dead) |
+| Kip Lightfoot | 3 · 3/3 Rush, Double Jump · Death: return this to your hand. | The Last Jump (Speedrun) |
+| Rhea Castell | 4 · 4/3 Rush, Slipstream, Overtake, Inspire · Play: gain 3 Nitro. Turn start: gain 1 Nitro. | Redline (Nitro Fuel) |
+| Rook Akagi | 4 · 3/4 First Strike, Counter, Combo · Play: draw. Turn end: with 2+ cards played, 2 damage to the enemy player. | The Challenger (Final Round) |
+| Marcus Hale | 5 · 5/5 Inspire, Momentum · Turn end: your other monsters get +1/+1. | Captain’s Armband (Team Spirit) |
+| Marshal Ivo Kestrel | 5 · 3/7 Guard, Fortify, Inspire · Turn start: summon a 2/1 Soldier. | The Long Map (Blitzkrieg) |
+| Governor Bram Hollis | 5 · 3/5 Guard, District, Tax · Play: two Citizens, opponent discards. Turn start: a Citizen. | Everyone Pays (Red Tape) |
+| Vesper Ace | 3 · 2/4 Guard · Play: add an OP Card to your hand; it costs 4 less. | Up Her Sleeve (Topdeck Tempo) |
+
+Tuned with `node tools/simulate.mjs --leaders --games 60` (each Leader deck against all 40 starters, 2,400 games each). The goal: every Leader deck at 60% or more, and Vesper's clearly the strongest.
+
+The OP Card is no longer a collectible card: it left the Card Game pool, so no pack, craft, deck or collection holds one. It exists only when Vesper Ace makes it (`CREATED_CARDS` in `src/data/leaders.js`). Anyone who already owned copies gets their full crafting price back in Dust the next time their profile loads.
+
+```
+Up Her Sleeve (CardGame)        83%    Static’s Squad (FPS)          73%
+The Lionheart’s Party (RPG)     72%    The Last Jump (Platformer)    70%
+The Long Map (Strategy)         70%    The Challenger (Fighting)     69%
+Everyone Pays (CityBuilder)     67%    Captain’s Armband (Sports)    66%
+The Basement (Horror)           66%    Redline (Racing)              65%
+```
+
+## Drones
+
+**Drone** used to be a tag with no rules. Now: at the end of your turn, your Drones deal 1 damage to a random enemy monster, once however many Drones you have, and only once one has been on the board since your turn began. That wounds targets for FPS's Headshot finishers. A new condition, *if you control a Drone*, ties the rest of the deck in:
+
+| Card | Before | After |
+|---|---|---|
+| Sniper Operative | 3 · 2/2 First Strike, Headshot | Play: if you control a Drone, gain Rush this turn. |
+| Lock On | Deal 1 damage to an enemy monster. Draw a card. | Deal 1 damage to an enemy monster. If you control a Drone, deal 1 more damage to it. Draw a card. |
+| UAV Scan | All enemy monsters lose Stealth. Draw a card. | All enemy monsters lose Stealth. Summon a 1/1 Drone. |
+| Recon Drone | 1 · 1/1 Drone, Stealth · Death: draw | Loses Stealth: a Drone should be something the enemy can shoot down. |
+| Drone Spotter | 2 · 1/2 Drone · Play: draw | 2 · 1/1 |
+
+First tried: one shot per Drone, from the turn it arrives. That sent Drone Network from 47% to 70% (Drone Commander alone is three shots a turn), so the Drones fire together once, and only after surviving a turn. Starters over two seeds (`--variants --games 40`): Drone Network 58–61%, Blitz Squad 57–59%, Overwatch 55%, Bomb Squad 49–50%. FPS was the weakest genre before; it's now near the top without leading the field. Every Leader deck still wins 65% or more.

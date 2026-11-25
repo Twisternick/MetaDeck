@@ -40,6 +40,7 @@ const COND_PREFIX = {
   FriendlyAttackedThisTurn: "if you've attacked this turn",
   ControlsDistrict: 'if you control a District',
   ControlsStructure: 'if you control a Structure',
+  ControlsDrone: 'if you control a Drone',
   FriendlyBoardAtLeast3: 'if you control 3+ monsters',
   HealthLessThanOpponent: "if your HP is lower than your opponent's",
 };
@@ -98,6 +99,8 @@ function sentence(e, t, prev) {
     }
     case 'Revive': return 'Revive your most recently destroyed monster';
     case 'ReturnFromGraveyardToHand': return 'return the last card in your graveyard to your hand';
+    case 'Respawn': return 'return this to your hand';
+    case 'AddCard': return `add ${/^[AEIOU]/.test(CARDS[e.card].displayName) ? 'an' : 'a'} ${CARDS[e.card].displayName} to your hand${n ? `. It costs ${n} less` : ''}`;
     case 'DiscardRandom': return e.targeting === 'FriendlyPlayer' ? 'discard a random card' : 'your opponent discards a random card';
     case 'RevealHand': return "reveal your opponent's hand this turn";
     case 'GainNitro': return `gain ${n} Nitro`;

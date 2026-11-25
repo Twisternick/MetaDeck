@@ -9,9 +9,9 @@ import { profile, act, walletBar } from './profile.js';
 import { openPacks, packArt, packName, rarityColor, toast } from './packs.js';
 import {
   RARITY, RARITY_ORDER, rarityOf, owned, ownedTotal, spareCopies, craftCost, dustValue, upgradeCost,
-  COSMETICS, ownsCosmetic, CORE_COPIES, bestFinish, cosmetic,
+  COSMETICS, ownsCosmetic, CORE_COPIES, bestFinish, cosmetic, LEADER_LEVEL, LEADER_DUST,
 } from '../data/economy.js';
-import { DECKS, CARDS, MAX_COPIES } from '../data/index.js';
+import { DECKS, CARDS, MAX_COPIES, leaderCard, leaderDeck } from '../data/index.js';
 import { tip } from './tutorial.js';
 
 const byCost = (a, b) => a.cost - b.cost || (a.type === b.type ? 0 : a.type === 'Monster' ? -1 : 1) || a.displayName.localeCompare(b.displayName);
@@ -40,7 +40,8 @@ export function collection(root, { onBack, nav, tab = null, deckId = null }) {
   function cardsTab() {
     const p = profile();
     const deck = DECKS.find(d => d.id === prefs.deck);
-    const all = deck.cards.map(c => CARDS[c.cardId]);
+    // The genre's Leader card is shown with its pool, locked until its Leader deck is bought.
+    const all = [...deck.cards, ...[leaderCard(deck.id)].filter(Boolean)].map(c => CARDS[c.cardId]);
     const have = all.filter(d => ownedTotal(p, d.cardId) > 0).length;
     const complete = all.filter(d => ownedTotal(p, d.cardId) >= MAX_COPIES).length;
     const shown = all
@@ -76,8 +77,9 @@ export function collection(root, { onBack, nav, tab = null, deckId = null }) {
     },
       renderCard(def, { premium: p.cosmetics.premiumArt && bestFinish(p, def.cardId) }),
       h('div', { class: 'col-count' },
-        Array.from({ length: MAX_COPIES }, (_, k) => h('span', { class: `pip${k < c.h ? ' holo' : k < c.h + c.p ? ' premium' : k < n ? ' on' : ''}` })),
-        n ? null : h('span', { class: 'col-craft' }, currency('dust'), ` ${craftCost(def.cardId)}`)));
+        Array.from({ length: def.leader ? 1 : MAX_COPIES }, (_, k) => h('span', { class: `pip${k < c.h ? ' holo' : k < c.h + c.p ? ' premium' : k < n ? ' on' : ''}` })),
+        n ? null : def.leader ? h('span', { class: 'col-craft' }, uiIcon('lock', 'Locked'), ' Leader deck')
+          : h('span', { class: 'col-craft' }, currency('dust'), ` ${craftCost(def.cardId)}`)));
   }
 
   function craftDialog(def) {
@@ -109,8 +111,15 @@ export function collection(root, { onBack, nav, tab = null, deckId = null }) {
           h('div', { class: 'craft-rarity', style: { '--glow': rarityColor(rarity) } }, RARITY[rarity].name, CORE_COPIES[def.cardId] ? ' · Core set' : ''),
           h('h2', null, def.displayName),
           flavorLine(def),
-          h('p', { class: 'muted' }, `You own ${kinds.length ? kinds.join(', ').replace(/, ([^,]*)$/, ' and $1') : 0} ${c.n + c.p + c.h === 1 ? 'copy' : 'copies'} (max ${MAX_COPIES} in a deck).`),
+          h('p', { class: 'muted' }, `You own ${kinds.length ? kinds.join(', ').replace(/, ([^,]*)$/, ' and $1') : 0} ${c.n + c.p + c.h === 1 ? 'copy' : 'copies'} (max ${def.leader ? 1 : MAX_COPIES} in a deck).`),
           h('p', { class: 'craft-dust' }, currency('dust'), ' ', h('b', null, p.dust.toLocaleString()), ' Dust'),
+          // A Leader card can't be crafted or disenchanted: it comes only with its Leader deck.
+          def.leader ? h('p', { class: 'muted' }, `${def.displayName} only comes with ${leaderDeck(def.deckId).name}, the ${CARDS[def.cardId].archetypes[0]} Leader deck: reach level ${LEADER_LEVEL} with ${CARDS[def.cardId].archetypes[0]}, then unlock it for ${LEADER_DUST.toLocaleString()} Dust in the deck list. One copy per deck.`) : null,
+          def.leader ? h('div', { class: 'craft-actions' },
+            c.n || c.p ? btn('Upgrade to premium', [currency('dust'), ` ${upgradeCost(def.cardId)}`], c.n > 0 && p.dust >= upgradeCost(def.cardId),
+              run('upgrade', {}, () => `${def.displayName} is now premium`), 'ghost') : null,
+            c.p ? btn('Upgrade to hologram', [currency('dust'), ` ${upgradeCost(def.cardId, true)}`], p.dust >= upgradeCost(def.cardId, true),
+              run('upgrade', { holo: true }, () => `${def.displayName} is now a hologram`), 'holo-btn') : null) :
           h('div', { class: 'craft-actions' },
             btn('Craft', [currency('dust'), ` ${craftCost(def.cardId)}`], !full && p.dust >= craftCost(def.cardId),
               run('craft', {}, r => `Crafted ${def.displayName} (−${r.cost} Dust)`)),
@@ -126,7 +135,7 @@ export function collection(root, { onBack, nav, tab = null, deckId = null }) {
               run('disenchant', { premium: true }, r => `+${r.value} Dust`), 'danger') : null,
             c.h ? btn('Disenchant hologram', `+${dustValue(def.cardId, false, true)}`, spare > 0,
               run('disenchant', { holo: true }, r => `+${r.value} Dust`), 'danger') : null),
-          spare ? null : h('p', { class: 'muted small' }, 'Core set copies can’t be disenchanted, so your free starter deck always works.'),
+          spare || def.leader ? null : h('p', { class: 'muted small' }, 'Core set copies can’t be disenchanted, so your free starter deck always works.'),
           glossaryList(glossaryFor(def))),
         h('button', { class: 'btn ghost small craft-close', onclick: close }, 'Close'));
       if (flash && motionOK()) requestAnimationFrame(() => sparkle(rectOf(cardEl), rarityColor(rarity), 22));

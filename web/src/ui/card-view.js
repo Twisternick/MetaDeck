@@ -49,12 +49,14 @@ export function renderCard(def, { cost = def.cost, printed = def.cost, atk = def
   const costTip = cost > printed ? `Costs ${cost - printed} more: an enemy Tax monster is on the board.` : altTip;
   const rarity = def.deckId ? rarityOf(def.cardId) : null;
   return h('div', {
-    class: `card ${def.type === 'Spell' ? 'spell' : 'monster'}${def.speedWindow === 'Quick' ? ' quick' : ''}${rarity ? ` rarity-${rarity}` : ''}${holo ? ' holo' : premium ? ' premium' : ''} ${classes}`,
+    class: `card ${def.type === 'Spell' ? 'spell' : 'monster'}${def.speedWindow === 'Quick' ? ' quick' : ''}${rarity ? ` rarity-${rarity}` : ''}${def.leader ? ' leader' : ''}${holo ? ' holo' : premium ? ' premium' : ''} ${classes}`,
     style, onclick, 'data-tilt': '12', 'data-deck': themeFrame(/\bframe-founder\b/.test(classes) ? FOUNDER_FRAME : deck, rarity ?? 'common'), ...attrs,
   },
     h('div', { class: `card-cost${costClass}`, 'data-kw': costTip ? null : 'Bandwidth', 'data-tip': costTip,
       'data-tip-title': cost > printed ? 'Taxed' : altArt ? 'Rewritten' : null }, cost),
-    def.isNew ? h('div', { class: 'card-new' }, 'NEW') : null,
+    // A Leader card wears a gold crest where other new cards say NEW.
+    def.leader ? h('div', { class: 'card-leader', 'data-kw': 'Leader' }, 'Leader')
+      : def.isNew ? h('div', { class: 'card-new' }, 'NEW') : null,
     artSlot('card-art', cardArtUrls(def, ownerDeckId), deckEmblem(deck), { label: large || classes.includes('large'), alt: '' }),
     h('div', { class: 'card-title' },
       h('div', { class: 'card-name' }, def.displayName),

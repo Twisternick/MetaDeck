@@ -7,7 +7,7 @@
 // disenchanting, and crafts the exact card you want. Everything that changes how a deck plays can be
 // earned with Gold and Dust alone; Gems only speed that up or buy looks.
 
-import { DECKS, CARDS, MAX_COPIES, starterDecks, countCards } from './index.js';
+import { DECKS, CARDS, MAX_COPIES, starterDecks, countCards, leaderDeck, leaderCard, isLeaderCard, isCreatedCard } from './index.js';
 
 export const PROFILE_VERSION = 1;
 
@@ -43,7 +43,9 @@ for (const deck of DECKS) {
   rest.forEach((c, i) => { CARD_RARITY[c.cardId] = i < 2 ? 'legendary' : i < 5 ? 'epic' : 'rare'; });
   for (const c of deck.cards) CARD_RARITY[c.cardId] ??= 'common';
 }
-export const rarityOf = id => CARD_RARITY[id] ?? 'common';
+// Leader cards (data/leaders.js) are Legendary too, but stay out of CARD_RARITY, which is what packs and
+// reward rolls draw from.
+export const rarityOf = id => CARD_RARITY[id] ?? CARDS[id]?.rarity ?? 'common';
 export const craftCost = (id, premium = false) => RARITY[rarityOf(id)].craft * (premium ? PREMIUM_MULT : 1);
 export const dustValue = (id, premium = false, holo = false) => RARITY[rarityOf(id)].dust * (holo ? HOLO_MULT : premium ? PREMIUM_MULT : 1);
 
@@ -177,6 +179,11 @@ export function normalizeProfile(raw, now = new Date(), rng = Math.random) {
   const cards = {};
   for (const [id, c] of Object.entries(raw.cards ?? {})) {
     if (!CARDS[id]?.deckId) continue;
+    // A card nobody can own any more (OP Card: now only Vesper Ace makes one) is refunded at its full crafting price.
+    if (CARDS[id].created) {
+      p.dust += num(c?.n) * craftCost(id) + num(c?.p) * craftCost(id, true) + num(c?.h) * RARITY[rarityOf(id)].craft * HOLO_MULT;
+      continue;
+    }
     const holo = Math.min(MAX_COPIES, num(c?.h));
     const prem = Math.min(MAX_COPIES - holo, num(c?.p));
     cards[id] = { n: Math.min(MAX_COPIES - holo - prem, num(c?.n)), p: prem, h: holo };
@@ -218,11 +225,14 @@ export function missingCards(p, cards) {
 export const missingDust = (p, cards) => missingCards(p, cards).reduce((s, m) => s + craftCost(m.id) * m.need, 0);
 export const ownsDeck = (p, cards) => missingCards(p, cards).length === 0;
 
-// How many copies of a card can be disenchanted: everything above the core set's copies.
-export const spareCopies = (p, id) => Math.max(0, ownedTotal(p, id) - (CORE_COPIES[id] ?? 0));
+// How many copies of a card can be disenchanted: everything above the core set's copies. A Leader card is
+// never spare.
+export const spareCopies = (p, id) => (isLeaderCard(id) ? 0 : Math.max(0, ownedTotal(p, id) - (CORE_COPIES[id] ?? 0)));
 
 export function craft(p, id, premium = false) {
   if (!CARDS[id]?.deckId) return { ok: false, reason: 'Unknown card.' };
+  if (isLeaderCard(id)) return { ok: false, reason: 'A Leader card only comes with its Leader deck.' };
+  if (isCreatedCard(id)) return { ok: false, reason: `Only a Leader can make ${CARDS[id].displayName}.` };
   if (ownedTotal(p, id) >= MAX_COPIES) return { ok: false, reason: `You already own ${MAX_COPIES} copies.` };
   const cost = craftCost(id, premium);
   if (p.dust < cost) return { ok: false, reason: `Needs ${cost} Dust.` };
@@ -250,6 +260,7 @@ export function upgrade(p, id, holo = false) {
 
 export function disenchant(p, id, premium = false, holo = false) {
   const c = owned(p, id);
+  if (isLeaderCard(id)) return { ok: false, reason: 'A Leader card can’t be disenchanted.' };
   if (!spareCopies(p, id)) return { ok: false, reason: 'Core set copies can’t be disenchanted.' };
   if (holo ? !c.h : premium ? !c.p : !c.n) return { ok: false, reason: 'No such copy.' };
   const k = copies(p, id);
@@ -488,6 +499,7 @@ export function grantReward(p, reward, rng = Math.random) {
     case 'premiumCard': case 'holoCard': {
       const holo = reward.type === 'holoCard';
       const pool = Object.keys(CARD_RARITY).filter(id => rarityOf(id) === reward.rarity);
+      // (Leader cards aren't in CARD_RARITY, so no reward roll ever lands on one.)
       const open = pool.filter(id => ownedTotal(p, id) < MAX_COPIES);
       const id = (open.length ? open : pool)[Math.floor(rng() * (open.length || pool.length))];
       if (!open.length) { const n = dustValue(id, !holo, holo); p.dust += n; return { type: 'dust', n }; }
@@ -501,6 +513,7 @@ export function grantReward(p, reward, rng = Math.random) {
       }
       return { ...reward };
     }
+    case 'leader': return { ...reward }; // the Leader deck can now be bought (buyLeaderDeck)
     default: return null;
   }
 }
@@ -522,7 +535,8 @@ export const archLevel = xp => Math.min(ARCH_MAX_LEVEL, 1 + Math.floor(xp / ARCH
 export const archInfo = (p, id) => p.arch[id] ?? { xp: 0, games: 0, wins: 0 };
 export const starterUnlockLevel = index => Number(Object.keys(STARTER_UNLOCKS).find(l => STARTER_UNLOCKS[l] === index)) || 1;
 
-// Each level gives a pack of that archetype; levels 2, 4 and 7 also give the cards of a starter deck.
+// Each level gives a pack of that archetype; levels 2, 4 and 7 also give the cards of a starter deck, and
+// the top level opens the Leader deck to buy.
 export function levelRewards(deckId, level) {
   const out = [{ type: 'pack', kind: deckId, n: 1 }];
   const starter = STARTER_UNLOCKS[level];
@@ -530,7 +544,33 @@ export function levelRewards(deckId, level) {
     const s = starterDecks(deckId)[starter];
     out.push({ type: 'cards', cards: s.cards, name: s.name });
   }
+  if (level === LEADER_LEVEL && leaderDeck(deckId)) out.push({ type: 'leader', deck: deckId, name: leaderDeck(deckId).name });
   return out;
+}
+
+// ---------------------------------------------------------------- Leader decks
+
+// A genre's Leader deck (data/leaders.js) can be bought once that genre reaches LEADER_LEVEL. It costs
+// LEADER_DUST, at least 2.5× (150% more than) what the dearest starter deck costs to craft from a new
+// account, whatever the player already owns: it's an achievement, not a shortcut. Buying it gives every
+// card of the list the player is missing, and its Leader card, which nothing else gives.
+export const LEADER_LEVEL = ARCH_MAX_LEVEL;
+export const LEADER_PREMIUM = 2.5;
+const starterDust = cards => [...countCards(cards)].reduce((s, [id, n]) => s + Math.max(0, n - (CORE_COPIES[id] ?? 0)) * craftCost(id), 0);
+export const LEADER_DUST = Math.ceil((LEADER_PREMIUM * Math.max(...DECKS.flatMap(d => starterDecks(d.id).map(s => starterDust(s.cards))))) / 500) * 500;
+
+export const ownsLeader = (p, deckId) => !!leaderCard(deckId) && ownedTotal(p, leaderCard(deckId).cardId) > 0;
+export const leaderUnlocked = (p, deckId) => archLevel(archInfo(p, deckId).xp) >= LEADER_LEVEL;
+
+export function buyLeaderDeck(p, deckId) {
+  const deck = leaderDeck(deckId);
+  if (!deck) return fail('Unknown deck.');
+  if (ownsLeader(p, deckId)) return fail('You already own this Leader deck.');
+  if (!leaderUnlocked(p, deckId)) return fail(`Reach level ${LEADER_LEVEL} with ${DECKS.find(d => d.id === deckId).name} first.`);
+  if (p.dust < LEADER_DUST) return fail(`Needs ${LEADER_DUST} Dust.`);
+  p.dust -= LEADER_DUST;
+  for (const m of missingCards(p, deck.cards)) copies(p, m.id).n += m.need;
+  return { ok: true, cost: LEADER_DUST, name: deck.name };
 }
 
 // ---------------------------------------------------------------- quests
@@ -664,6 +704,7 @@ export function rewardLabel(r) {
     case 'premiumCard': return r.id ? `Premium ${CARDS[r.id].displayName}` : `Premium ${RARITY[r.rarity].name} card`;
     case 'holoCard': return r.id ? `Hologram ${CARDS[r.id].displayName}` : `Hologram ${RARITY[r.rarity].name} card`;
     case 'cards': return `Starter deck: ${r.name}`;
+    case 'leader': return `Leader deck unlocked: ${r.name}`;
     default: return '';
   }
 }
@@ -713,6 +754,7 @@ export const OPS = {
   buySeasonPass: p => buySeasonPass(p),
   craft: (p, a) => craft(p, str(a.id), a.premium === true),
   craftDeck: (p, a) => craftDeck(p, a.cards),
+  buyLeaderDeck: (p, a) => buyLeaderDeck(p, str(a.deck)),
   upgrade: (p, a) => upgrade(p, str(a.id), a.holo === true),
   disenchant: (p, a) => disenchant(p, str(a.id), a.premium === true, a.holo === true),
   claimSeason: (p, a, ctx) => {

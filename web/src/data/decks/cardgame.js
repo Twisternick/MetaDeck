@@ -31,12 +31,7 @@ export default {
     M('CCG_M15_TournamentWinner', 'Tournament Winner', 6, 6, 6, ['Topdeck'], [fx('Draw', 2)]),
     M('CCG_M24_MythicRare', 'Mythic Rare', 6, 5, 6, ['JudgeCall'], [], NEW),
     M('CCG_M25_HoloChaseDragon', 'Holo Chase Dragon', 7, 6, 6, ['Guard', 'Topdeck'], [], NEW),
-    // Every keyword in the game but Structure, which would stop it attacking. Its stats barely matter: Rush,
-    // Guard, Powered Up, Checkpoint and Fortify make any body a wall, so its price is the 8 HP.
-    M('CCG_M26_OPCard', 'OP Card', 10, 7, 7, ['Rush', 'Guard', 'FirstStrike', 'Counter', 'Stealth', 'Suppression', 'Headshot',
-      'Drone', 'Fear', 'Haunt', 'Devour', 'DoubleJump', 'PoweredUp', 'Checkpoint', 'XP', 'Momentum', 'Clutch', 'Combo', 'Fortify',
-      'Generate', 'District', 'Tax', 'Populate', 'Topdeck', 'JudgeCall', 'Copy', 'Overtake', 'Slipstream', 'Inspire'], [fx('DealDamage', 8, 'FriendlyPlayer')],
-      { ...NEW, rarity: 'legendary' }),
+    // (OP Card isn't in the pool: only Vesper Ace makes one. See data/leaders.js CREATED_CARDS.)
 
     S('CCG_S01_DraftNight', 'Draft Night', 2, [fx('SetRule', 0, 'None', { rule: 'DraftNight' }), fx('Draw', 1)], NEW),
     S('CCG_S02_HandSizeErrata', 'Hand Size Errata', 2, [fx('SetRule', 0, 'None', { rule: 'HandSize' }), fx('Draw', 1)], NEW),

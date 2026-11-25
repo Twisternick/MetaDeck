@@ -13,7 +13,7 @@ import {
 import {
   createGame, applyAction, legalActions, decisionPlayer, playInfo, attackInfo, attackTargets,
   effectiveCost, findMonster, playerRef, defOf, hasKeyword, hasGuard, attackBonuses, canBoost, boostCost,
-  printedCost, handAttack, canSummon, ruleTurnsLeft,
+  printedCost, handAttack, canSummon, ruleTurnsLeft, isLeader,
 } from '../engine/game.js';
 import { chooseAction } from '../engine/ai.js';
 import { getDeck, deckList, CARDS } from '../data/index.js';
@@ -1483,10 +1483,12 @@ export function startMatch(root, { myDeck, oppDeck, myCards, oppCards, spectate 
 
   function mullSlot(card, i, fresh = false) {
     const def = defOf(card);
+    // A Leader can't be swapped away: clicking it only says so.
+    const stays = isLeader(card);
     return h('button', {
-      class: `mull-slot${fresh ? ' fresh' : ''}`, type: 'button', style: { '--i': i }, 'data-uid': card.uid,
-      'aria-label': def.displayName, 'aria-pressed': 'false',
-      onclick: () => toggleMulligan(card.uid),
+      class: `mull-slot${fresh ? ' fresh' : ''}${stays ? ' stays' : ''}`, type: 'button', style: { '--i': i }, 'data-uid': card.uid,
+      'aria-label': stays ? `${def.displayName} (your Leader, always kept)` : def.displayName, 'aria-pressed': 'false',
+      onclick: () => (stays ? (ui.mull.status.textContent = `${def.displayName} is your Leader: always in your opening hand.`) : toggleMulligan(card.uid)),
       onmouseenter: e => showInspect(def, null, e.currentTarget, { tipsOnly: true }),
       onmouseleave: hideInspect,
     },

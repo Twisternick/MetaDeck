@@ -226,8 +226,9 @@ function loadArt(box, candidates, alt = '') {
 
 // Each slot is tried as .webp (what tools/art.mjs saves), then .png, skipping files the server doesn't have.
 const imgUrls = key => [`assets/img/${key}.webp`, `assets/img/${key}.png`].filter(u => !assetMissing(u)).map(assetUrl);
+// A Leader card without its own art yet shows its hero's portrait.
 export const cardArtUrls = (def, ownerDeckId) =>
-  [...imgUrls(`cards/${def.cardId}`), ...imgUrls(`decks/${def.deckId ?? ownerDeckId ?? 'token'}`)];
+  [...imgUrls(`cards/${def.cardId}`), ...(def.leader ? imgUrls(`heroes/${def.deckId}`) : []), ...imgUrls(`decks/${def.deckId ?? ownerDeckId ?? 'token'}`)];
 export const deckArtUrls = deckId => imgUrls(`decks/${deckId}`);
 export const heroArtUrls = deckId => [...imgUrls(`heroes/${deckId}`), ...imgUrls(`decks/${deckId}`)];
 export const cardBackUrls = () => imgUrls('ui/card-back');

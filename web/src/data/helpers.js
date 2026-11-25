@@ -22,3 +22,5 @@ export const QUICK_NEW = { speedWindow: 'Quick', isNew: true };
 export const EPIC = { isNew: true, rarity: 'epic' };
 export const RARE = { isNew: true, rarity: 'rare' };
 export const QUICK_RARE = { speedWindow: 'Quick', isNew: true, rarity: 'rare' };
+// A genre hero's own card, which only its Leader deck brings (data/leaders.js).
+export const LEADER = { isNew: true, rarity: 'legendary', leader: true };
