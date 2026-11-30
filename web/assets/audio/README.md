@@ -81,11 +81,11 @@ Every monster entering the board uses its summoning player’s deck cue, includi
 | `reveal-rare` / `reveal-epic` / `reveal-legendary` | A card of that rarity is revealed | Rising stingers; Legendary the biggest |
 | `shine` | A premium or hologram card | Sparkle shimmer |
 
-### Music (looping)
+### Music (playlists)
 
 | Slot | When it plays |
 |---|---|
 | `music-menu` | Menus, collection, shop |
 | `music-match` | During a match |
 
-Music should loop cleanly and be a few minutes long. Encode it at 128–160 kbps to keep the download small.
+Each music slot can hold several tracks: `music-match.mp3`, `music-match-2.mp3`, `music-match-3.mp3`, and so on. The game shuffles them, crossfades to the next track as each one ends, and starts each new match on a different song. A slot with only one track crossfades back into its own start. Tracks can end on a fade, but trim silence off both ends: the crossfade starts 2 seconds before the file ends, so a silent tail plays as a gap. Aim for 2–4 minutes per track, level them to about the same loudness, and encode at 128–160 kbps to keep the download small.

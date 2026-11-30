@@ -4,14 +4,16 @@
 // skipped silently if it doesn't, so the game works with no sounds at all and gets better as files are
 // added (assets/audio/README.md lists every slot and where to find sounds for it). Effects go through
 // Web Audio, so many short sounds can overlap with no lag, and each play varies its pitch and volume a
-// little so repeats don't sound robotic. Music is a looping <audio> element that fades between tracks
-// and pauses while the tab is hidden.
+// little so repeats don't sound robotic. Music is an <audio> element that fades between tracks and
+// pauses while the tab is hidden. A music slot can hold a playlist (music-match.mp3, music-match-2.mp3,
+// …): it plays them in shuffled order, crossfading to the next as each one ends, and each new match or
+// return to the menu picks up where the rotation left off. A slot with one track crossfades into its start.
 //
 // Browsers only allow sound after the player has interacted with the page, so nothing plays until the
 // first click or key press. Volumes (master, music, effects, mute) are saved per browser.
 
 import { storage } from './dom.js';
-import { assetUrl } from './assets.js';
+import { assetUrl, assetPaths } from './assets.js';
 import { CARDS, DECKS } from '../data/index.js';
 
 // name -> { vol: relative loudness 0..1, vary: pitch variation (0.06 = ±6%) }
@@ -44,9 +46,12 @@ const buffers = new Map();   // name -> AudioBuffer | null (missing) | Promise
 const starts = new Map();    // name -> seconds of leading silence (MP3 encoder padding) to skip
 const recent = new Map();    // name -> last play time, so a burst of one sound doesn't stack up
 let unlocked = false;
-let wantedTrack = null;
+let wantedTrack = null;      // the music slot asked for
 let track = null;
 const playingTracks = new Set(); // Includes the outgoing track during a crossfade.
+const playlists = new Map(); // slot -> Promise of its track names
+const queues = new Map();    // slot -> tracks still to play in this shuffled round
+const lastPlayed = new Map(); // slot -> track name
 
 const url = name => assetUrl(`assets/audio/${name}.mp3`);
 const effectsVolume = () => (settings.muted ? 0 : settings.master * settings.sfx);
@@ -98,19 +103,72 @@ export function sfx(name, { volume = 1, pitch = 1, delay = 0 } = {}) {
   else Promise.resolve(b ?? load(name)).then(start);
 }
 
-// Switch the music to `name` (one of MUSIC), or stop it with null. Tracks crossfade.
-export function music(name) {
-  wantedTrack = name;
-  if (!unlocked || track?.name === name) return;
+// Switch the music to `slot` (one of MUSIC), or stop it with null. Asking for the slot that's already
+// playing leaves the song alone; switching slots crossfades to that slot's next track.
+export function music(slot) {
+  wantedTrack = slot;
+  if (!unlocked || track?.slot === slot) return;
+  if (!slot) { playTrack(null, []); return; }
+  playlist(slot).then(names => { if (wantedTrack === slot && track?.slot !== slot) playTrack(slot, names); });
+}
+
+// The slot's tracks: <slot>.mp3 then <slot>-2.mp3, <slot>-3.mp3, … The server lists what's there; a
+// static host can't, so the numbered ones are probed until one is missing.
+function playlist(slot) {
+  if (playlists.has(slot)) return playlists.get(slot);
+  const paths = assetPaths();
+  const found = paths
+    ? Promise.resolve(paths
+      .map(p => p.match(new RegExp(`^assets/audio/(${slot}(?:-(\\d+))?)\\.mp3$`)))
+      .filter(Boolean)
+      .sort((a, b) => (a[2] ?? 1) - (b[2] ?? 1))
+      .map(m => m[1]))
+    : (async () => {
+      const names = [slot];
+      for (let i = 2; i <= 20; i++) {
+        const ok = await fetch(url(`${slot}-${i}`), { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+        if (!ok) break;
+        names.push(`${slot}-${i}`);
+      }
+      return names;
+    })();
+  playlists.set(slot, found);
+  return found;
+}
+
+// The next track in the slot's shuffled round, never the one that just played.
+function nextTrack(slot, names) {
+  let queue = queues.get(slot);
+  if (!queue?.length) {
+    queue = [...names];
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+    if (queue.length > 1 && queue[0] === lastPlayed.get(slot)) queue.push(queue.shift());
+    queues.set(slot, queue);
+  }
+  const name = queue.shift();
+  lastPlayed.set(slot, name);
+  return name;
+}
+
+// Fade out what's playing and fade in the slot's next track (or nothing, for an empty playlist).
+function playTrack(slot, names) {
   const old = track;
   track = null;
   if (old) fade(old, 0, 600, () => { old.el.pause(); playingTracks.delete(old); });
-  if (!name) return;
+  if (!names.length) return;
+  const name = nextTrack(slot, names);
   const el = new Audio(url(name));
-  el.loop = true;
   el.volume = 0;
-  const next = { name, el, level: 0, frame: 0 };
+  const next = { slot, name, el, level: 0, frame: 0 };
   el.addEventListener('error', () => { playingTracks.delete(next); if (track === next) track = null; }, { once: true });
+  // Start the crossfade a couple of seconds before the end, so there's no silent gap between songs.
+  // Songs end on a fade rather than looping seamlessly, so a lone track crossfades back into itself.
+  const advance = () => { if (track === next) playTrack(slot, names); };
+  el.addEventListener('timeupdate', () => { if (el.duration - el.currentTime < 2) advance(); });
+  el.addEventListener('ended', advance);
   track = next;
   playingTracks.add(next);
   el.play().then(() => { if (track === next) fade(next, 1, 1200); }).catch(() => {});

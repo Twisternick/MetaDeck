@@ -13,3 +13,6 @@ export function assetUrl(path) {
 
 // True when the server says the file isn't there, so the game needn't ask for it and get a 404.
 export const assetMissing = path => !!stamps && !(path.replace(/^\//, '') in stamps);
+
+// Every served asset path ('assets/audio/click.mp3', …), or null on a static host that can't list them.
+export const assetPaths = () => (stamps ? Object.keys(stamps) : null);

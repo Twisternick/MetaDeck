@@ -1,6 +1,6 @@
 # Audio credits
 
-Sampled clips come from the Sonniss GameAudioGDC 2026 Bundle, Part 9. The [bundle license](License%20-%20GDC%20Game%20Audio.pdf) permits royalty-free commercial game use without attribution. The two music slots use ambient synth loops.
+Sampled clips come from the Sonniss GameAudioGDC 2026 Bundle, Part 9. The [bundle license](License%20-%20GDC%20Game%20Audio.pdf) permits royalty-free commercial game use without attribution. The music is original, made with Suno on a paid plan (see Music below).
 
 | Game file | Source collection | Original recording |
 |---|---|---|
@@ -51,5 +51,13 @@ Sampled clips come from the Sonniss GameAudioGDC 2026 Bundle, Part 9. The [bundl
 | `reveal-epic.mp3` | Cinematic Sound Design - User Interface | `Button Arp Twinkle.wav` |
 | `reveal-legendary.mp3` | Cinematic Sound Design - Ultra Transitions & Impacts; Federico Soler - Effective Trailer Booms Vol. 2 | `Impact Hit Rapid Chord Reverb.wav` with `EffectiveTrailer_Booms_Vol2_075.wav` under the hit |
 | `shine.mp3` | Epic Stock Media - Strange Game Ambient Loops 3 | `MAGShim_Shimmer Loop Small Bell Metal Taps_ESM_SGA3.wav` |
-| `music-menu.mp3` | Epic Stock Media - Strange Game Ambient Loops 3 | `DSGNSynth_Dark Loop Mystic Forest Tonal Steady Synth_ESM_SGA3.wav` |
-| `music-match.mp3` | Epic Stock Media - Strange Game Ambient Loops 3 | `DSGNSynth_Scifi Loop Ship Reactor Synth Layer Layered Saw Buzz_ESM_SGA3.wav` |
+
+## Music
+
+Original tracks made for MetaDeck with [Suno](https://suno.com) on a paid plan, which grants commercial use of songs created while subscribed. Added 2026-11-30.
+
+| Game file | Track |
+|---|---|
+| `music-menu.mp3` | Menu Selection |
+| `music-menu-2.mp3` | Heroic Demise |
+| `music-match.mp3` | Neon Duel |
