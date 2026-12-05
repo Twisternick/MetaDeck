@@ -11,30 +11,40 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------ card text fit
 // The card frame's text box is a fixed window, so rules text that would spill out of it steps its font
-// down (via --fit) until it fits. Runs on every card added to the page, once per frame.
+// down (via --fit) to the largest size that fits. The box centres its text "safely" (styles.css), so any
+// spill runs off the bottom where scrollHeight sees it. Every card body is watched for size changes: that
+// catches cards added to the page, cards that were hidden when added, and hand cards resized with the window.
 let fitInstalled = false;
+const FIT_MIN = .5;
 export function installCardFit() {
   if (fitInstalled) return;
   fitInstalled = true;
-  const pending = new Set();
+  const spills = body => body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth;
+  const setFit = (body, scale) => body.style.setProperty('--fit', scale.toFixed(3));
   const fit = body => {
-    if (!body.isConnected || !body.clientHeight) return;
-    let scale = 1;
+    if (!body.isConnected) { sizes.unobserve(body); return; }
+    if (!body.clientHeight) return;
     body.dataset.fit = '';
-    body.style.setProperty('--fit', scale);
-    while (body.scrollHeight > body.clientHeight + 1 && scale > .6) {
-      scale -= .07;
-      body.style.setProperty('--fit', scale.toFixed(2));
+    setFit(body, 1);
+    if (!spills(body)) return;
+    let lo = FIT_MIN, hi = 1;
+    while (hi - lo > .01) {
+      const mid = (lo + hi) / 2;
+      setFit(body, mid);
+      if (spills(body)) hi = mid; else lo = mid;
     }
+    setFit(body, lo);
   };
+  const sizes = new ResizeObserver(entries => entries.forEach(e => fit(e.target)));
   new MutationObserver(records => {
     for (const r of records) for (const n of r.addedNodes) {
       if (!(n instanceof Element)) continue;
-      if (n.matches('.card-body')) pending.add(n);
-      n.querySelectorAll('.card-body').forEach(b => pending.add(b));
+      if (n.matches('.card-body')) sizes.observe(n);
+      n.querySelectorAll('.card-body').forEach(b => sizes.observe(b));
     }
-    if (pending.size) requestAnimationFrame(() => { pending.forEach(fit); pending.clear(); });
   }).observe(document.body, { childList: true, subtree: true });
+  // Text measured in a fallback font fits differently once the card font arrives.
+  document.fonts?.ready.then(() => document.querySelectorAll('.card-body[data-fit]').forEach(fit));
 }
 
 // ------------------------------------------------------------ pointer tilt

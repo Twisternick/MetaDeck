@@ -3042,9 +3042,10 @@ button.pile:focus-visible { outline: 2px solid var(--accent); outline-offset: 4p
 .card > .card-body {
   position: absolute; left: 16%; right: 16%; top: 66.3%; bottom: 14.6%; margin: 0; padding: 0; z-index: 3;
   background: none; border: 0; border-radius: 0; text-align: center; font-size: .92em; line-height: 1.18;
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: column; justify-content: safe center;
 }
 .card .card-kws { justify-content: center; margin-bottom: .15em; }
+.card > .card-body > .card-line:first-child { margin-top: 0; }
 .kw-chip.kw-many { --kw: #ffd35c; background: linear-gradient(100deg, #ff5c8a, #ffb648, #5cffc8, #5cb8ff, #b05cff); background-size: 300% 100%; animation: kw-many 4s linear infinite; }
 @keyframes kw-many { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .kw-chip.kw-many { animation: none; } }
